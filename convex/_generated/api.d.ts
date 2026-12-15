@@ -9,7 +9,6 @@
  */
 
 import type * as http from "../http.js";
-import type * as migrate from "../migrate.js";
 import type * as mobile from "../mobile.js";
 import type * as users from "../users.js";
 
@@ -21,7 +20,6 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   http: typeof http;
-  migrate: typeof migrate;
   mobile: typeof mobile;
   users: typeof users;
 }>;
