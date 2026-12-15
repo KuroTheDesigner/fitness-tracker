@@ -29,6 +29,9 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
   const plan = plans[dayIndex(today)]
   const { draft } = personal
   const current = todaySession(history, today)
+  const setsToday = history
+    .filter((s) => isSameDay(s.completedAt, today))
+    .reduce((n, s) => n + s.completedSets, 0)
   const featured = draft || plan
   const rest = !draft && !current && !plan.active
   const toggle = (p) => save({ active: { ...personal.active, [p.day]: !p.active } })
@@ -62,7 +65,7 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
           {draft
             ? 'Saved on this phone'
             : current
-              ? current.completedSets + (current.completedSets === 1 ? ' set logged' : ' sets logged')
+              ? setsToday + (setsToday === 1 ? ' set logged' : ' sets logged')
               : rest
                 ? 'Take a break or train today.'
                 : featured.items.length +

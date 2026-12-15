@@ -43,6 +43,7 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
   const [video, setVideo] = useState('')
   const [selected, setSelected] = useState([])
   const [filter, setFilter] = useState('')
+  const badVideo = !!video && !/^https:\/\/\S+\.\S+$/.test(video)
   const query = term.trim().toLowerCase()
   const choices = library.filter((e) => !used.includes(e.name.toLowerCase()))
   const matches = choices
@@ -124,9 +125,10 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
               onChange={(e) => setVideo(e.target.value.trim())}
               placeholder="Video link, optional (https://…)"
             />
+            {badVideo && <p>Use a full link that starts with https://</p>}
             <Button
               className="w-full"
-              disabled={!!video && !/^https:\/\/\S+\.\S+$/.test(video)}
+              disabled={badVideo}
               onClick={() =>
                 add({
                   name: term.trim(),
@@ -294,7 +296,9 @@ export default function Training({
           exerciseName={selected.name}
           onSkip={dismiss}
           onSelect={(effort) => {
-            const rest = selected.rest ?? personal.rest
+            // A superset shows and uses the rest time of its first exercise.
+            const first = (selected.group && items.find((e) => e.group === selected.group)) || selected
+            const rest = first.rest ?? personal.rest
             editSet(index, dialog.j, { effort }, { restUntil: Date.now() + rest * 1000 })
             const others = [
               ...history.flatMap((s) => s.sets).filter((s) => s.name === selected.name),
@@ -339,7 +343,9 @@ export default function Training({
             <Button
               className="w-full"
               variant="secondary"
-              onClick={() => move(index, items.length, 'before')}
+              onClick={() =>
+                move(index, items.findLastIndex((e) => e.group === selected.group) + 1, 'before')
+              }
             >
               Move out of superset
             </Button>
@@ -392,7 +398,8 @@ export default function Training({
           close={dismiss}
           swap={selected}
           add={(e) => {
-            const fresh = { ...e, group: selected?.group, sets: [{}, {}, {}] }
+            const { group, rest, target, sets = [{}, {}, {}] } = selected || {}
+            const fresh = { ...e, group, rest, target, sets: sets.map(() => ({})) }
             replaceItems(selected ? items.map((x, k) => (k === index ? fresh : x)) : [...items, fresh])
           }}
         />
@@ -423,7 +430,9 @@ export default function Training({
           count +
           ' of ' +
           all.length +
-          ' sets. Unrated sets won’t count. Your weekly plan keeps the changes you made here.'
+          ' sets. ' +
+          (count < all.length ? 'Unrated sets won’t count. ' : '') +
+          'Your weekly plan keeps the changes you made here.'
         }
         onClose={dismiss}
         confirmLabel="Save"
