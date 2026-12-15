@@ -3,7 +3,7 @@
 This file provides guidance to agents when working with code in this repository.
 
 ## Current Task
-- **Current Task:** Retire the web app and ship Android 1.3.0 (branch `sunset-web`).
+- **Current Task:** None.
 
 ## Build, lint, and test commands (project-specific)
 - Build with JDK 21: `npm run android:dev` or `npm run android:release`. See [ANDROID.md](ANDROID.md) for signing and in-place updates.

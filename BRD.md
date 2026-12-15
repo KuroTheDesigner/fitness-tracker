@@ -188,6 +188,16 @@ Fitness Tracker V1 — UX/Product Expansion Plan (sample-screen aligned)
 ### Bottom navigation acceptance (2026-12-15)
 In isolated 360 px Chromium previews with web and phone styles, each tab selected the correct destination. Only the current icon animated, with over five seconds of rest between gestures. With reduced motion enabled, the current tab remained distinct without movement.
 
-### Android Dev acceptance check · 15 December 2026
+### Vigor 1.3.0 acceptance · 15 December 2026
 
-A tester could resume an interrupted workout, correct a set and review the synced result on a physical phone. Only the rated set counted. The repeatable test in [android_e2e.py](android_e2e.py) requires a separately installed Dev app and writes synthetic workout history. See [PRD.md](PRD.md) for setup and results. This check covers online sync as reported by the app. It does not establish offline delivery, recovery on a second device or release account behavior.
+The product is now one Android app for one owner. The website, its sign-up and its test accounts are gone. Requirements above that only concern the website are closed.
+
+| Need | Status |
+|---|---|
+| Plan and food log survive a lost phone | Delivered. They sync to the account. |
+| Know when a rest ends with the app in the background | Delivered and tested on the Tecno. |
+| Sign in with a password | Delivered and tested on synthetic accounts. |
+| Sign in with Google | Built. The owner still has to link an account and sign in once. |
+| Fingerprint lock | Built. The owner still has to complete one unlock. |
+
+[PRD.md](PRD.md) lists the test results and known limits.

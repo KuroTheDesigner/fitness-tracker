@@ -310,10 +310,25 @@ The selected icon grows by about 10 px and performs one short gesture every six 
 
 Verified all five selections, fixed labels, unchanged bar height and reduced motion in isolated 360 px Chromium previews with web and phone styles. Device testing remains separate.
 
-### Android Dev device test · 15 December 2026
+### Vigor 1.3.0 · 15 December 2026
 
-Run `python android_e2e.py SERIAL` with Python 3.10+ and Android platform tools on PATH. Open an already paired Vigor Dev 1.1 installation in portrait with an English UI and a dedicated synthetic account. Use the device identifier from `adb devices`. Keep the device unlocked and idle, with no other writers, a connection and no existing draft. Today's first set must have visible weight and reps fields. The test restarts Dev and adds one permanent test workout. If interrupted, check Dashboard for a test draft before retrying.
+The website is retired. Vigor is an Android app only, and notes above about web screens, onboarding and Lessons are history. The tag `web-final` holds the last web code.
 
-- On the physical phone, zero reps disabled rating. A rated 12.5 kg × 8 set survived a force-stop. Reopening it disabled Finish until it was rated again. Saving 10 reps at Ideal effort added 125 kg, taking the week from 925 to 1,050 kg and five to six sets. The summary changed from pending to saved in the cloud. The read-only log retained the weight, reps and effort.
-- Additional manual checks covered all five tabs. The biceps target changed from six to three sets, persisted after restart and was restored to six. Weekly volume moved from 17% to 21% and back while coverage stayed at six of 13 groups. A 24 g meal survived restart and a swipe from Dashboard to Nutrition. Removing it restored zero entries. The display name editor opened and was dismissed without saving.
-- The automated repeat added another 125 kg. After restart the latest summary and read-only log matched. The previous week was empty. The runner initially reused a disabled arrow when returning. After the fix, a focused device check returned to five workouts, seven sets and 1,175 kg. The full run was not repeated after that last change.
+| Feature | How it works |
+|---|---|
+| Sign-in | Username and password (8 characters or more), or a linked Google account through Shoo. No sign-up. A signed-in user can set a new password without the old one. |
+| Fingerprint lock | Optional. Asks on opening, or on return after five minutes. |
+| Cloud backup | Plan, targets, rest times, food log and display name follow the account. Unfinished workouts and pictures stay on the phone. |
+| Rest timer | Counts down in the notification and the Tecno's island, and alerts with the app in the background. Skip and pause both end the rest. |
+| Plan editing | Save plan keeps changes without logging a workout. A superset uses the rest time of its first exercise. A swap keeps sets, rest and target reps. |
+| Form videos | A custom exercise can hold a video link. Others open a YouTube search. |
+| Streak and personal bests | Rest days keep a streak. A personal best has to beat an earlier workout. |
+| Food log | Groups meals by day, with a total for each. |
+
+**Tested on the Tecno (Vigor Dev 1.3.0, synthetic accounts).** Three full passes covered sign-in, account and plan; workouts and timer; food, progress and odd input. No crash and no lost workout. Totals matched hand sums. The fixes from each pass were rechecked on the phone, except: swapping an exercise, the finish message, the video link message and the island's time bar.
+
+**Tested on live (Vigor 1.3.0).** It updated in place, stayed signed in, kept its draft and history, and uploaded the plan. Android verified the sign-in links of both apps.
+
+**Not tested:** a full Google sign-in, a completed fingerprint unlock, music during a rest, offline use.
+
+**Known limits:** very large numbers crowd the screen. The check button does not say why it is off. An exercise dragged onto a superset goes last in it.
