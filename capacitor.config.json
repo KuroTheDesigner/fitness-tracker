@@ -1,0 +1,10 @@
+{
+  "appId": "com.oshiogwe.fitnesstracker",
+  "appName": "Vigor",
+  "loggingBehavior": "none",
+  "webDir": "dist-android",
+  "backgroundColor": "#090b0c",
+  "android": {
+    "adjustMarginsForEdgeToEdge": "auto"
+  }
+}

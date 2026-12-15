@@ -24,3 +24,10 @@ dist-ssr
 *.sw?
 
 .vercel
+
+dist-android/
+*.keystore
+*.jks
+*.p12
+*.apk
+/audit_artifacts/android-*/

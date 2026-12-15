@@ -1,110 +1,64 @@
-import { defineSchema, defineTable } from "convex/server";
-import { v } from "convex/values";
+import { defineSchema, defineTable } from 'convex/server'
+import { v } from 'convex/values'
 
 export default defineSchema({
-    users: defineTable({
-        shooSubject: v.optional(v.string()), // pairwise_sub from Shoo (Google identity)
-        name: v.optional(v.string()),
-        displayName: v.optional(v.string()),
-        email: v.optional(v.string()),
-        username: v.optional(v.string()),
-        usernameNormalized: v.optional(v.string()),
-        credentialPinHash: v.optional(v.string()),
-        credentialPinSalt: v.optional(v.string()),
-        credentialPinIterations: v.optional(v.number()),
-        authProviders: v.optional(v.array(v.string())),
-        onboardingCompleted: v.optional(v.boolean()),
-        onboardingCompletedAt: v.optional(v.number()),
-        onboardingGuideDateKey: v.optional(v.string()),
-        onboardingGuideSteps: v.optional(v.object({
-            addedExercise: v.boolean(),
-            createdSuperset: v.boolean(),
-            separatedSuperset: v.boolean(),
-        })),
-        onboardingActiveWorkoutId: v.optional(v.id("workouts")),
-        preferredWorkoutDays: v.optional(v.array(v.string())),
-        currentStreak: v.optional(v.number()),
-        longestStreak: v.optional(v.number()),
-        lastWorkoutDate: v.optional(v.string()), // ISO date string
-        createdAt: v.optional(v.number()),
-    }).index("by_shooSubject", ["shooSubject"])
-        .index("by_usernameNormalized", ["usernameNormalized"]),
+  users: defineTable({
+    name: v.optional(v.string()),
+    username: v.optional(v.string()), // Stored in lower case
+    passwordHash: v.optional(v.string()),
+    passwordSalt: v.optional(v.string()),
+    failedSignIns: v.optional(v.number()),
+    lockedUntil: v.optional(v.number()),
+    googleSubject: v.optional(v.string()), // Shoo's ID for this person in this app
+  })
+    .index('by_username', ['username'])
+    .index('by_googleSubject', ['googleSubject']),
 
-    credentialAuthSessions: defineTable({
-        userId: v.id("users"),
-        tokenHash: v.string(),
-        expiresAt: v.number(),
-        createdAt: v.number(),
-    }).index("by_tokenHash", ["tokenHash"])
-        .index("by_userId", ["userId"]),
+  credentialAuthSessions: defineTable({
+    userId: v.id('users'),
+    tokenHash: v.string(),
+    expiresAt: v.number(),
+    createdAt: v.number(),
+  }).index('by_tokenHash', ['tokenHash']),
 
-    programs: defineTable({
-        name: v.string(),
-        description: v.string(),
-        weeks: v.number(),
-        isActive: v.boolean(),
-        userId: v.id("users"),
-    }).index("by_userId", ["userId"]),
+  // One row per setting, such as the weekly plan or muscle targets. The value is JSON.
+  phoneState: defineTable({
+    userId: v.id('users'),
+    key: v.string(),
+    value: v.string(),
+  }).index('by_user_key', ['userId', 'key']),
 
-    workouts: defineTable({
-        programId: v.id("programs"),
-        name: v.string(),
-        weekNumber: v.number(),
-        dayOfWeek: v.string(), // "MON", "TUE", etc.
-        exercises: v.array(v.id("workoutExercises")),
-    }).index("by_programId", ["programId"]),
+  exercises: defineTable({
+    name: v.string(),
+    primary_muscle: v.optional(v.string()),
+    secondary_muscles: v.optional(v.array(v.string())),
+    muscleGroups: v.array(v.string()),
+    equipment: v.optional(v.string()),
+    youtubeUrl: v.optional(v.string()),
+    isCustom: v.boolean(),
+    userId: v.optional(v.id('users')),
+  }),
 
-    exercises: defineTable({
-        name: v.string(),
-        muscleGroups: v.array(v.string()),
-        equipment: v.optional(v.string()),
-        youtubeUrl: v.optional(v.string()),
-        thumbnailUrl: v.optional(v.string()),
-        instructions: v.optional(v.array(v.string())),
-        isCustom: v.boolean(),
-        userId: v.optional(v.id("users")),
-    }),
+  workoutHistory: defineTable({
+    clientId: v.optional(v.string()),
+    title: v.optional(v.string()),
+    userId: v.id('users'),
+    completedAt: v.number(),
+    duration: v.number(),
+    completedSets: v.number(),
+    totalSets: v.number(),
+  })
+    .index('by_userId', ['userId'])
+    .index('by_user_client', ['userId', 'clientId']),
 
-    workoutExercises: defineTable({
-        workoutId: v.id("workouts"),
-        exerciseId: v.id("exercises"),
-        supersetGroup: v.optional(v.string()),
-        orderIndex: v.number(),
-        targetSets: v.number(),
-        targetReps: v.string(),
-        restSeconds: v.number(),
-        notes: v.optional(v.string()),
-    }).index("by_workoutId", ["workoutId"]),
-
-    workoutHistory: defineTable({
-        userId: v.id("users"),
-        workoutId: v.id("workouts"),
-        completedAt: v.number(),
-        duration: v.number(),
-        completedSets: v.number(),
-        totalSets: v.number(),
-    }).index("by_userId", ["userId"]),
-
-    setHistory: defineTable({
-        userId: v.id("users"),
-        workoutHistoryId: v.id("workoutHistory"),
-        workoutExerciseId: v.id("workoutExercises"),
-        exerciseId: v.id("exercises"),
-        setNumber: v.number(),
-        weight: v.optional(v.number()),
-        reps: v.number(),
-        effortLevel: v.optional(v.string()),
-        isPR: v.boolean(),
-        completedAt: v.number(),
-    }).index("by_userId", ["userId"])
-        .index("by_exerciseId", ["exerciseId"]),
-
-    personalRecords: defineTable({
-        userId: v.id("users"),
-        exerciseId: v.id("exercises"),
-        type: v.string(),
-        value: v.number(),
-        achievedAt: v.number(),
-        setHistoryId: v.id("setHistory"),
-    }).index("by_userId_exerciseId", ["userId", "exerciseId"]),
-}, { schemaValidation: false });
+  setHistory: defineTable({
+    userId: v.id('users'),
+    workoutHistoryId: v.id('workoutHistory'),
+    exerciseId: v.id('exercises'),
+    setNumber: v.number(),
+    weight: v.number(),
+    reps: v.number(),
+    effortLevel: v.string(),
+    completedAt: v.number(),
+  }).index('by_userId', ['userId']),
+}, { schemaValidation: false })

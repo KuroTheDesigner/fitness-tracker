@@ -8,13 +8,9 @@
  * @module
  */
 
-import type * as exercises from "../exercises.js";
 import type * as http from "../http.js";
-import type * as logging from "../logging.js";
-import type * as progress from "../progress.js";
-import type * as seed from "../seed.js";
+import type * as mobile from "../mobile.js";
 import type * as users from "../users.js";
-import type * as workouts from "../workouts.js";
 
 import type {
   ApiFromModules,
@@ -23,13 +19,9 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  exercises: typeof exercises;
   http: typeof http;
-  logging: typeof logging;
-  progress: typeof progress;
-  seed: typeof seed;
+  mobile: typeof mobile;
   users: typeof users;
-  workouts: typeof workouts;
 }>;
 
 /**

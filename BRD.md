@@ -1,5 +1,23 @@
 # Business Requirements Document (BRD)
 
+## Personal Android release · 15 December 2026
+
+Version 1.2.1 keeps dropdown arrows clear of the right border. All six dropdowns were checked on the Tecno across Vigor and Vigor Dev, including both rest timers, both Trends selectors and both muscle selectors.
+
+Vigor 1.2 and Vigor Dev 1.2 supersede 1.1 on the Tecno. Selected icons show a cut and lift, tile sweep, weight lift, rising line or profile nod. The active color and underline stay visible when the icon rests. The repeatable workout test passed in Dev 1.2. Independent recovery checks showed a workout saved without network permission reached a second app installation once connectivity returned. No personal workout was added. See PRD.md for evidence and limitations.
+
+The current goal is private daily use on the owner's TECNO KL5. Vigor 1.1 is installed as a signed Android app. Vigor Dev 1.1 uses a separate cloud database for testing. Neither requires a running development server or Vercel website. No public app distribution or website retirement was performed.
+
+Dashboard opens first. The owner can resume training, edit the weekly schedule, review saved workouts and compare weekly load and records. Progress shows an interactive front and back muscle map with editable targets. Coverage uses trained muscle groups because a workout log cannot establish each muscle's share of body mass. Supporting muscles receive half credit. The owner can see which sets contributed to each goal.
+
+The 1.1 dev checks included a completed three-exercise superset, synced history and a repeat workout with the previous results visible. The daily app retained its three old summaries and showed all seven days scheduled. No test workout was added to that account. See [PRD.md](PRD.md) for the device evidence and the scope of each check.
+
+The daily app is linked to the March 4 Google profile through a private device approval. The other profile remains separate. The three earlier summaries have no recorded sets. New workouts are stored on the phone first and sent to Convex with a unique session ID so retries can be recognized. The Tecno recovered an offline workout after restart and uploaded it in the background after reconnection. The release loaded the existing history, while all workout writes for this check used the dev account.
+
+Only finished workout history and its set details are covered by cloud recovery. Routine changes, drafts, targets, profile edits, timer preferences and meals stay on the phone. Preserve app storage when updating. See [ANDROID.md](ANDROID.md) for the signing key location, update steps and annual device reapproval.
+
+The expansion plan below is retained as historical web scope.
+
 ## Initiative
 Fitness Tracker V1 — UX/Product Expansion Plan (sample-screen aligned)
 
@@ -159,6 +177,7 @@ Fitness Tracker V1 — UX/Product Expansion Plan (sample-screen aligned)
 ### Engineering Validation (Pre-Live)
 - Lint passes.
 - Production build passes.
+- 2026-05-06 build verification: Convex env configuration guard validated via `npm run build`.
 - End-to-end onboarding/guided-workout validation passes (guided steps completion, add-set persistence, mid-flow reload resume + guide-progress persistence, Account sign-out visibility).
 - Guided first-workout UI re-validation passes (fresh-account path, add-exercise modal/search/empty state, create+separate superset flow, and finish-onboarding transition feedback).
 - 2026-02-27 onboarding completion acceptance re-check passes: guided-workout checklist completion now exits onboarding successfully (evidence in `audit_artifacts/onboarding_fix_validation_20260227/` and `audit_artifacts/onboarding_deep_reaudit_20260227/`, including `09_after_finish_onboarding.png` and `report.json`).
@@ -169,6 +188,16 @@ Fitness Tracker V1 — UX/Product Expansion Plan (sample-screen aligned)
 ### Bottom navigation acceptance (2026-12-15)
 In isolated 360 px Chromium previews with web and phone styles, each tab selected the correct destination. Only the current icon animated, with over five seconds of rest between gestures. With reduced motion enabled, the current tab remained distinct without movement.
 
-### Android Dev acceptance check · 15 December 2026
+### Vigor 1.3.0 acceptance · 15 December 2026
 
-A tester could resume an interrupted workout, correct a set and review the synced result on a physical phone. Only the rated set counted. The repeatable test in [android_e2e.py](android_e2e.py) requires a separately installed Dev app and writes synthetic workout history. See [PRD.md](PRD.md) for setup and results. This check covers online sync as reported by the app. It does not establish offline delivery, recovery on a second device or release account behavior.
+The product is now one Android app for one owner. The website, its sign-up and its test accounts are gone. Requirements above that only concern the website are closed.
+
+| Need | Status |
+|---|---|
+| Plan and food log survive a lost phone | Delivered. They sync to the account. |
+| Know when a rest ends with the app in the background | Delivered and tested on the Tecno. |
+| Sign in with a password | Delivered and tested on synthetic accounts. |
+| Sign in with Google | Built. The owner still has to link an account and sign in once. |
+| Fingerprint lock | Built. The owner still has to complete one unlock. |
+
+[PRD.md](PRD.md) lists the test results and known limits.
