@@ -168,3 +168,7 @@ Fitness Tracker V1 — UX/Product Expansion Plan (sample-screen aligned)
 
 ### Bottom navigation acceptance (2026-12-15)
 In isolated 360 px Chromium previews with web and phone styles, each tab selected the correct destination. Only the current icon animated, with over five seconds of rest between gestures. With reduced motion enabled, the current tab remained distinct without movement.
+
+### Android Dev acceptance check · 15 December 2026
+
+A tester could resume an interrupted workout, correct a set and review the synced result on a physical phone. Only the rated set counted. The repeatable test in [android_e2e.py](android_e2e.py) requires a separately installed Dev app and writes synthetic workout history. See [PRD.md](PRD.md) for setup and results. This check covers online sync as reported by the app. It does not establish offline delivery, recovery on a second device or release account behavior.
