@@ -146,12 +146,14 @@ export function historyWithPending(snapshot, pending) {
     const records = new Map()
     for (const row of session.sets) {
       row.pr = false
-      if (score(row) > (best.get(row.name) || 0)) {
-        best.set(row.name, score(row))
-        records.set(row.name, row)
-      }
+      const top = records.get(row.name)
+      if (score(row) > (top ? score(top) : best.get(row.name) || 0)) records.set(row.name, row)
     }
-    for (const row of records.values()) row.pr = true
+    // The first session with an exercise sets the mark. A record has to beat an earlier one.
+    for (const [name, row] of records) {
+      row.pr = best.has(name)
+      best.set(name, score(row))
+    }
   }
   return history.reverse()
 }

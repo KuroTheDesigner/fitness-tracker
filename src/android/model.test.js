@@ -22,7 +22,7 @@ test('rest days keep a streak and missed training days end it', () => {
   expect(streak([on(11), on(9)], plans, wednesday)).toBe(0)
 })
 
-test('a finished workout keeps its details and marks one best set', () => {
+test('a finished workout keeps its details and marks one best set once there is a mark to beat', () => {
   const draft = startSession({
     day: 'MON',
     name: 'Workout A',
@@ -35,8 +35,12 @@ test('a finished workout keeps its details and marks one best set', () => {
   ]
   const session = finishSession(draft, 'me')
   expect(session.items[0]).toMatchObject({ secondary: ['Chest'], video: 'https://x.y', count: 3 })
-  const [saved] = historyWithPending({ library: [], history: [] }, [session])
-  expect(saved.sets.map((s) => s.pr)).toEqual([false, true])
+  const next = { ...finishSession(draft, 'me'), clientId: 'next', completedAt: session.completedAt + 1 }
+  next.items[0].sets[0].weight = 25
+  next.items[0].sets[1].weight = 30
+  const [second, first] = historyWithPending({ library: [], history: [] }, [session, next])
+  expect(first.sets.map((s) => s.pr)).toEqual([false, false])
+  expect(second.sets.map((s) => s.pr)).toEqual([false, true])
 })
 
 test('a muscle counts once per set', () => {

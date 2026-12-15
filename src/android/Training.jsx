@@ -300,11 +300,9 @@ export default function Training({
             const first = (selected.group && items.find((e) => e.group === selected.group)) || selected
             const rest = first.rest ?? personal.rest
             editSet(index, dialog.j, { effort }, { restUntil: Date.now() + rest * 1000 })
-            const others = [
-              ...history.flatMap((s) => s.sets).filter((s) => s.name === selected.name),
-              ...selected.sets.filter((s) => s.effort),
-            ]
-            if (others.length && score(selected.sets[dialog.j]) > Math.max(...others.map(score)))
+            const past = history.flatMap((s) => s.sets).filter((s) => s.name === selected.name)
+            const others = [...past, ...selected.sets.filter((s) => s.effort)]
+            if (past.length && score(selected.sets[dialog.j]) > Math.max(...others.map(score)))
               setParty(true)
             dismiss()
           }}

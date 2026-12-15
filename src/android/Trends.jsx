@@ -14,6 +14,7 @@ export default function Trends({ history, from, records }) {
     const end = daily ? addDays(start, 1) : addWeeks(start, 1)
     const sessions = history.filter((s) => s.completedAt >= start && s.completedAt < end)
     const sets = sessions.flatMap((s) => s.sets)
+    const top = sets.filter((s) => s.name === name).sort((a, b) => score(b) - score(a))[0]
     const value =
       metric === 'load'
         ? volume(sets)
@@ -21,16 +22,19 @@ export default function Trends({ history, from, records }) {
           ? sessions.length
           : metric === 'sets'
             ? sets.length
-          : Math.max(0, ...sets.filter((s) => s.name === name).map(score))
-    return { start, value, sessions: sessions.length }
+          : top ? score(top) : 0
+    return { start, value, top, sessions: sessions.length }
   })
   const [selected, setSelected] = useState(null)
   const latest = daily ? bars.findLastIndex((b) => b.value) : -1
   const index = selected ?? (latest < 0 ? count - 1 : latest)
   const max = Math.max(1, ...bars.map((b) => b.value))
   const active = bars.filter((b) => b.sessions).length
-  const unit =
-    metric === 'sessions' ? 'workouts' : metric === 'sets' ? 'sets' : metric === 'best' && !records.get(name)?.weight ? 'reps' : 'kg'
+  const label = ({ value, top }) => {
+    if (metric === 'best') return top ? (top.weight ? top.weight + ' kg × ' : '') + top.reps + ' reps' : 'None'
+    if (metric === 'load') return value.toLocaleString() + ' kg'
+    return value + (metric === 'sets' ? ' set' : ' workout') + (value === 1 ? '' : 's')
+  }
   return (
     <section className="panel">
       <div className="row">
@@ -43,7 +47,7 @@ export default function Trends({ history, from, records }) {
             setRange(+e.target.value)
           }}
         >
-          <option value={1}>This week</option>
+          <option value={1}>1 week</option>
           {[4, 8, 12].map((n) => (
             <option key={n} value={n}>
               {n} weeks
@@ -57,7 +61,7 @@ export default function Trends({ history, from, records }) {
           ['sessions', 'Workouts'],
           ['sets', 'Sets'],
           ['best', 'Best set'],
-        ].map(([key, label]) => (
+        ].map(([key, text]) => (
           <button
             key={key}
             className={
@@ -65,7 +69,7 @@ export default function Trends({ history, from, records }) {
             }
             onClick={() => setMetric(key)}
           >
-            {label}
+            {text}
           </button>
         ))}
       </div>
@@ -82,7 +86,7 @@ export default function Trends({ history, from, records }) {
                 <option key={n}>{n}</option>
               ))}
             </select>
-            <p className="mt-2">{unit === 'kg' ? 'Best weight × reps' : 'Most reps in a set'}</p>
+            <p className="mt-2">{records.get(name)?.weight ? 'Best weight × reps' : 'Most reps in a set'}</p>
           </>
         ) : (
           <p className="mt-2">Log a set to compare exercises.</p>
@@ -90,21 +94,20 @@ export default function Trends({ history, from, records }) {
       <div className="row mt-4">
         <b>{format(bars[index].start, daily ? 'EEEE d MMM' : 'd MMM yy')}</b>
         <strong className="text-primary">
-          {+bars[index].value.toFixed(2)}{' '}
-          {bars[index].value === 1 && unit !== 'kg' ? unit.slice(0, -1) : unit}
+          {label(bars[index])}
         </strong>
       </div>
       <div className="flex h-28 border-b" key={metric + range + name}>
-        {bars.map(({ start, value }, i) => (
+        {bars.map((bar, i) => (
           <button
             key={i}
-            aria-label={format(start, 'd MMM') + ', ' + value + ' ' + unit}
+            aria-label={format(bar.start, 'd MMM') + ', ' + label(bar)}
             onClick={() => setSelected(i)}
             className="flex-1 flex items-end justify-center"
           >
             <span
               className={'trend-bar ' + (i === index ? 'bg-primary' : 'bg-emerald-700')}
-              style={{ height: Math.max(3, (value / max) * 90) + '%' }}
+              style={{ height: Math.max(3, (bar.value / max) * 90) + '%' }}
             />
           </button>
         ))}

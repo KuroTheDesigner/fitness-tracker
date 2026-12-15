@@ -78,6 +78,7 @@ function SetRow({ entry, j, editSet, rate }) {
   const trend = last && older && !s.effort ? last.reps - older.reps : 0
   const best =
     s.effort &&
+    record > 0 &&
     score(s) > record &&
     e.sets.every(
       (other, k) =>

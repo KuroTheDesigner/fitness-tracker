@@ -614,8 +614,12 @@ export function Progress({ history, today, personal, save, dialog, setDialog }) 
       />
       <Stats sessions={week} />
       <Trends history={history} from={from} records={records} />
-      <h2 className="mt-6">All-time best sets</h2>
-      <p>Highest weight × reps, or most bodyweight reps.</p>
+      {records.size > 0 && (
+        <>
+          <h2 className="mt-6">All-time best sets</h2>
+          <p>Highest weight × reps, or most bodyweight reps.</p>
+        </>
+      )}
       {Array.from(records, ([name, s]) => (
         <div key={name} className="row py-3 border-b">
           <div>
@@ -636,13 +640,15 @@ export function Nutrition({ personal, save, today }) {
   const [food, setFood] = useState('')
   const [protein, setProtein] = useState('')
   const meals = personal.meals.filter((m) => isSameDay(m.date, today))
+  const grams = (list) => +list.reduce((n, m) => n + m.grams, 0).toFixed(1)
+  const byDay = Object.entries(Object.groupBy(personal.meals, (m) => format(m.date, 'EEEE d MMM')))
   return (
     <>
-      <small>Nutrition · On this phone</small>
+      <small>Nutrition</small>
       <h1>Food log</h1>
       <div className="hero my-4">
         <small>Protein today</small>
-        <h1>{meals.reduce((n, m) => n + m.grams, 0)} g</h1>
+        <h1>{grams(meals)} g</h1>
         <p>
           {meals.length} {meals.length === 1 ? 'entry' : 'entries'}
         </p>
@@ -665,6 +671,8 @@ export function Nutrition({ personal, save, today }) {
         <input
           className="w-full"
           required
+          pattern=".*\S.*"
+          title="Type a name"
           maxLength={70}
           value={food}
           onChange={(e) => setFood(e.target.value)}
@@ -676,6 +684,7 @@ export function Nutrition({ personal, save, today }) {
           type="number"
           min="0"
           max="999"
+          step="0.1"
           value={protein}
           onChange={(e) => setProtein(e.target.value)}
           placeholder="Protein in grams"
@@ -685,21 +694,29 @@ export function Nutrition({ personal, save, today }) {
           Add meal
         </Button>
       </form>
-      {personal.meals.map((m) => (
-        <div className="row border-b py-3" key={m.date}>
-          <div>
-            <b>{m.food}</b>
-            <p>
-              {format(m.date, 'd MMM · HH:mm')} · {m.grams} g
-            </p>
+      {byDay.map(([day, list]) => (
+        <div key={day} className="mt-5">
+          <div className="row">
+            <h3>{isSameDay(list[0].date, today) ? 'Today' : day}</h3>
+            <p>{grams(list)} g</p>
           </div>
-          <button
-            className="icon"
-            aria-label="Remove meal"
-            onClick={() => save({ meals: personal.meals.filter((x) => x.date !== m.date) })}
-          >
-            <Trash2 size={18} />
-          </button>
+          {list.map((m) => (
+            <div className="row border-b py-3" key={m.date}>
+              <div>
+                <b>{m.food}</b>
+                <p>
+                  {format(m.date, 'HH:mm')} · {m.grams} g
+                </p>
+              </div>
+              <button
+                className="icon"
+                aria-label="Remove meal"
+                onClick={() => save({ meals: personal.meals.filter((x) => x.date !== m.date) })}
+              >
+                <Trash2 size={18} />
+              </button>
+            </div>
+          ))}
         </div>
       ))}
     </>
