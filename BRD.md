@@ -165,3 +165,6 @@ Fitness Tracker V1 — UX/Product Expansion Plan (sample-screen aligned)
 
 ### Additional Context — Sample Screens
 - See `SampleScreens-OwnerNotes.md` for the full owner narrative tied to the reference screenshots (workout tracking, summary screens, weekly progress, and PR logic).
+
+### Bottom navigation acceptance (2026-12-15)
+In isolated 360 px Chromium previews with web and phone styles, each tab selected the correct destination. Only the current icon animated, with over five seconds of rest between gestures. With reduced motion enabled, the current tab remained distinct without movement.

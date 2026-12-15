@@ -3,7 +3,7 @@
 This file provides guidance to agents when working with code in this repository.
 
 ## Current Task
-- **Current Task:** Completed (2026-02-27) — Onboarding guided-workout checklist fix documentation updates finalized in [`PRD.md`](PRD.md) and [`BRD.md`](BRD.md). No active task.
+- **Current Task:** Completed (2026-12-15) — Verified bottom navigation motion in isolated browser previews. No active task.
 
 ## Build, lint, and test commands (project-specific)
 - `npm run screenshot:github:verified` runs [`capture-github-with-state.mjs`](capture-github-with-state.mjs); it requires an existing Chrome profile at `C:/Users/Oshiogwe Ugbodaga/.gemini/antigravity-browser-profile` and fails intentionally when GitHub auth state is missing.
