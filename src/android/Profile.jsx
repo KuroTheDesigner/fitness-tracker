@@ -78,7 +78,7 @@ export default function Profile({ name, personal, save, dialog, setDialog, Sheet
               if (save({ nickname: text.trim() })) close()
             }}
           >
-            Save on this phone
+            Save
           </Button>
         </Sheet>
       )}

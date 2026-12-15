@@ -158,7 +158,7 @@ function Tracker() {
 
   useEffect(() => {
     const listener = App.addListener('backButton', () => {
-      if (dialog) setDialog(null)
+      if (dialog) setDialog(dialog.from || null)
       else if (detail) setDetail(null)
       else if (training) setTraining(false)
       else if (tab !== 'dashboard') setTab('dashboard')
@@ -204,12 +204,18 @@ function Tracker() {
     if (!draft && !save({ draft: startSession(plan) })) return
     setTraining(true)
   }
+  const routine = () => ({
+    ...personal.plans,
+    [draft.day]: draft.items.map(({ sets, ...e }) => ({ ...e, count: sets.length })),
+  })
+  const savePlan = () => {
+    if (save({ draft: null, plans: routine() })) setTraining(false)
+  }
   const finish = async () => {
     const session = finishSession(draft, snapshot.userId)
-    const items = draft.items.map(({ sets, ...e }) => ({ ...e, count: sets.length }))
     const next = [...pending, session]
     // One durable local write swaps the live draft for the finished session.
-    if (!save({ draft: null, pending: next, plans: { ...personal.plans, [draft.day]: items } })) return
+    if (!save({ draft: null, pending: next, plans: routine() })) return
     setTraining(false)
     setDialog(null)
     setDetail(session.clientId)
@@ -310,6 +316,7 @@ function Tracker() {
         <Training
           {...props}
           finish={finish}
+          savePlan={savePlan}
           close={() => {
             setDialog(null)
             setTraining(false)

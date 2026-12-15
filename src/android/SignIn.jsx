@@ -25,15 +25,16 @@ function useAction(done) {
       setBusy(false)
     }
   }
-  return { busy, message, run }
+  return { busy, message, run, clear: () => setMessage('') }
 }
 
-function Login({ label, fresh, username: initial = '', submit, busy }) {
+function Login({ label, fresh, username: initial = '', submit, busy, edited }) {
   const [username, setUsername] = useState(initial)
   const [password, setPassword] = useState('')
   return (
     <form
       className="space-y-3"
+      onInput={edited}
       onSubmit={(e) => {
         e.preventDefault()
         submit(username, password)
@@ -81,18 +82,21 @@ function Welcome({ title, children }) {
 }
 
 export function SignIn({ connect }) {
-  const { busy, message, run } = useAction(connect)
+  const { busy, message, run, clear } = useAction(connect)
   return (
     <Welcome title="Sign in">
       <Login
         label="Sign in"
         busy={busy}
+        edited={clear}
         submit={(username, password) => run(() => signIn(username, password))}
       />
       <Button variant="outline" disabled={busy} onClick={() => run(signInWithGoogle)}>
         Continue with Google
       </Button>
-      <p role="status">{message}</p>
+      <p role="alert" className="text-red-400">
+        {message}
+      </p>
     </Welcome>
   )
 }
@@ -117,8 +121,10 @@ export function Security({ username, google, refresh, logout, pending, dialog, s
   const [lock, setLock] = useState(lockOn)
   const close = () => setDialog(null)
   const { busy, message, run } = useAction(refresh)
+  const [saved, setSaved] = useState(false)
   const password = useAction(async () => {
     await refresh()
+    setSaved(true)
     close()
   })
   const toggleLock = () =>
@@ -136,7 +142,7 @@ export function Security({ username, google, refresh, logout, pending, dialog, s
       <div className="row">
         <div>
           <b>Username and password</b>
-          <p>{username || 'Not set'}</p>
+          <p>{saved ? username + ' · Password saved' : username || 'Not set'}</p>
         </div>
         <Button variant="secondary" size="sm" onClick={() => setDialog({ login: true })}>
           {username ? 'Reset' : 'Create'}
@@ -175,9 +181,12 @@ export function Security({ username, google, refresh, logout, pending, dialog, s
             label="Save"
             username={username}
             busy={password.busy}
+            edited={password.clear}
             submit={(name, secret) => password.run(() => setLogin(name, secret))}
           />
-          <p role="status">{password.message}</p>
+          <p role="alert" className="text-red-400">
+            {password.message}
+          </p>
         </Sheet>
       )}
       <ConfirmDialog

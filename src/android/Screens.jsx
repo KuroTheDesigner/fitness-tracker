@@ -146,7 +146,7 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
                   }}
                 >
                   {logged ? <Check className="text-primary" /> : p.active ? <Dumbbell /> : <Coffee />}
-                  <b className="flex-1">{p.active ? p.name : 'Rest day'}</b>
+                  <b className="flex-1">{logged ? logged.name : p.active ? p.name : 'Rest day'}</b>
                   <span className="text-xs">
                     {logged
                       ? 'Summary'
@@ -157,7 +157,7 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
                             ? 'Resume'
                             : 'Start'
                           : i < dayIndex(today)
-                            ? 'Summary'
+                            ? 'Not logged'
                             : 'Preview'}
                   </span>
                 </button>
@@ -192,7 +192,7 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
         <Guide
           exercise={dialog.guide}
           history={history}
-          close={() => setDialog({ preview: dialog.from })}
+          close={() => setDialog(dialog.from)}
         />
       )}
       {dialog?.readOnly && <Replay plan={dialog.readOnly} close={() => setDialog(null)} />}
@@ -225,7 +225,7 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
             <button
               key={i}
               className="row w-full py-2 text-left"
-              onClick={() => setDialog({ guide: e, from: preview })}
+              onClick={() => setDialog({ guide: e, from: dialog })}
             >
               <b className="flex-1">{e.name}</b>
               <p>

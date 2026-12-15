@@ -189,6 +189,7 @@ export default function Training({
   library,
   save,
   finish,
+  savePlan,
   close,
   dialog,
   setDialog,
@@ -197,6 +198,7 @@ export default function Training({
   const { items } = draft
   const all = items.flatMap((e) => e.sets)
   const count = all.filter((s) => s.effort).length
+  const untouched = !all.some((s) => s.effort || s.weight || s.reps)
   const dismiss = () => setDialog(null)
   const [party, setParty] = useState(false)
   const patch = (fields) => save({ draft: { ...draft, ...fields } })
@@ -245,9 +247,15 @@ export default function Training({
             <ArrowLeft />
           </button>
           <Clock draft={draft} stop={() => patch({ restUntil: 0 })} />
-          <Button disabled={!count} size="sm" onClick={() => setDialog({ type: 'finish' })}>
-            {count && count === all.length ? 'Complete ✓' : 'Finish'}
-          </Button>
+          {untouched ? (
+            <Button variant="secondary" disabled={!all.length} size="sm" onClick={savePlan}>
+              Save plan
+            </Button>
+          ) : (
+            <Button disabled={!count} size="sm" onClick={() => setDialog({ type: 'finish' })}>
+              {count === all.length ? 'Complete ✓' : 'Finish'}
+            </Button>
+          )}
         </div>
         <div className="row mt-3">
           <h2>{draft.name}</h2>
@@ -275,7 +283,7 @@ export default function Training({
       <p className="my-4">
         Enter {items.some((e) => !e.body) && 'kg and '}reps, then tap the check to rate effort. Tap a
         rating to edit the set. Drag a grip onto an exercise to pair it, or into a gap to separate or
-        reorder it.
+        reorder it.{untouched && ' To change only your weekly plan, edit it here and tap Save plan.'}
       </p>
       <Button className="w-full" variant="ghost" onClick={() => setDialog({ type: 'discard' })}>
         Discard workout
@@ -415,7 +423,7 @@ export default function Training({
           count +
           ' of ' +
           all.length +
-          ' sets. Unrated sets won’t count. This routine will repeat next week.'
+          ' sets. Unrated sets won’t count. Your weekly plan keeps the changes you made here.'
         }
         onClose={dismiss}
         confirmLabel="Save"
