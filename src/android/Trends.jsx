@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { addWeeks, format } from 'date-fns'
+import { addDays, addWeeks, format } from 'date-fns'
 import { score, volume } from './model'
 
 export default function Trends({ history, from, records }) {
@@ -7,36 +7,43 @@ export default function Trends({ history, from, records }) {
   const [metric, setMetric] = useState('load')
   const [exercise, setExercise] = useState('')
   const name = exercise || records.keys().next().value
-  const weeks = Array.from({ length: range }, (_, index) => {
-    const start = addWeeks(from, index - range + 1)
-    const sessions = history.filter((s) => s.completedAt >= start && s.completedAt < addWeeks(start, 1))
+  const daily = range === 1
+  const count = daily ? 7 : range
+  const bars = Array.from({ length: count }, (_, index) => {
+    const start = daily ? addDays(from, index) : addWeeks(from, index - range + 1)
+    const end = daily ? addDays(start, 1) : addWeeks(start, 1)
+    const sessions = history.filter((s) => s.completedAt >= start && s.completedAt < end)
     const sets = sessions.flatMap((s) => s.sets)
     const value =
       metric === 'load'
         ? volume(sets)
         : metric === 'sessions'
           ? sessions.length
+          : metric === 'sets'
+            ? sets.length
           : Math.max(0, ...sets.filter((s) => s.name === name).map(score))
     return { start, value, sessions: sessions.length }
   })
   const [selected, setSelected] = useState(null)
-  const index = selected ?? range - 1
-  const max = Math.max(1, ...weeks.map((w) => w.value))
-  const active = weeks.filter((w) => w.sessions).length
+  const latest = daily ? bars.findLastIndex((b) => b.value) : -1
+  const index = selected ?? (latest < 0 ? count - 1 : latest)
+  const max = Math.max(1, ...bars.map((b) => b.value))
+  const active = bars.filter((b) => b.sessions).length
   const unit =
-    metric === 'sessions' ? 'workouts' : metric === 'best' && !records.get(name)?.weight ? 'reps' : 'kg'
+    metric === 'sessions' ? 'workouts' : metric === 'sets' ? 'sets' : metric === 'best' && !records.get(name)?.weight ? 'reps' : 'kg'
   return (
     <section className="panel">
       <div className="row">
         <h2>Trends</h2>
         <select
-          aria-label="Weeks displayed"
+          aria-label="Time shown"
           value={range}
           onChange={(e) => {
             setSelected(null)
             setRange(+e.target.value)
           }}
         >
+          <option value={1}>This week</option>
           {[4, 8, 12].map((n) => (
             <option key={n} value={n}>
               {n} weeks
@@ -48,6 +55,7 @@ export default function Trends({ history, from, records }) {
         {[
           ['load', 'Kg lifted'],
           ['sessions', 'Workouts'],
+          ['sets', 'Sets'],
           ['best', 'Best set'],
         ].map(([key, label]) => (
           <button
@@ -80,14 +88,14 @@ export default function Trends({ history, from, records }) {
           <p className="mt-2">Log a set to compare exercises.</p>
         ))}
       <div className="row mt-4">
-        <b>{format(weeks[index].start, 'd MMM yy')}</b>
+        <b>{format(bars[index].start, daily ? 'EEEE d MMM' : 'd MMM yy')}</b>
         <strong className="text-primary">
-          {+weeks[index].value.toFixed(2)}{' '}
-          {weeks[index].value === 1 && unit !== 'kg' ? unit.slice(0, -1) : unit}
+          {+bars[index].value.toFixed(2)}{' '}
+          {bars[index].value === 1 && unit !== 'kg' ? unit.slice(0, -1) : unit}
         </strong>
       </div>
       <div className="flex h-28 border-b" key={metric + range + name}>
-        {weeks.map(({ start, value }, i) => (
+        {bars.map(({ start, value }, i) => (
           <button
             key={i}
             aria-label={format(start, 'd MMM') + ', ' + value + ' ' + unit}
@@ -102,11 +110,11 @@ export default function Trends({ history, from, records }) {
         ))}
       </div>
       <div className="row mt-2 text-zinc-400 text-xs">
-        <span>{format(weeks[0].start, 'd MMM')}</span>
-        <span>{format(from, 'd MMM')}</span>
+        <span>{format(bars[0].start, 'd MMM')}</span>
+        <span>{format(bars[count - 1].start, 'd MMM')}</span>
       </div>
       <p className="mt-3">
-        Trained in {active} of {range} weeks. Tap a bar for details.
+        Trained in {active} of {count} {daily ? 'days' : 'weeks'}. Tap a bar for details.
       </p>
     </section>
   )

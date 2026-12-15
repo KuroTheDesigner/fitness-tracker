@@ -524,3 +524,48 @@ input:not([type='checkbox']):focus {
     padding-bottom: 50px;
   }
 }
+
+.party {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  animation: party-fade 1.6s ease-in forwards;
+}
+.party b {
+  padding: 12px 20px;
+  border-radius: 99px;
+  background: #101514;
+  border: 1px solid gold;
+  color: gold;
+}
+.party i {
+  position: absolute;
+  width: 9px;
+  height: 15px;
+  border-radius: 2px;
+  animation: party-burst 1.3s cubic-bezier(0.15, 0.8, 0.4, 1) forwards;
+}
+@keyframes party-burst {
+  from {
+    transform: rotate(var(--angle)) translateY(0);
+  }
+  to {
+    transform: rotate(var(--angle)) translateY(-38vw) rotate(320deg);
+  }
+}
+@keyframes party-fade {
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .party {
+    display: none;
+  }
+}

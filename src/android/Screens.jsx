@@ -1,6 +1,7 @@
 import Trends from './Trends'
 import Profile from './Profile'
 import DragHandle from './DragHandle'
+import { Security } from './SignIn'
 import { useEffect, useRef, useState } from 'react'
 import { addWeeks, format, isSameDay } from 'date-fns'
 import {
@@ -9,6 +10,7 @@ import {
   ChevronRight,
   Coffee,
   Dumbbell,
+  Flame,
   Play,
   Trash2,
   X,
@@ -20,7 +22,7 @@ import { Button } from '@/components/ui/Button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import VolumeTracker, { breakdown } from '@/components/progress/VolumeTracker'
 import { cn } from '@/lib/utils'
-import { score, dateOf, dayIndex, minutes, monday, todaySession, volume } from './model'
+import { score, dateOf, dayIndex, minutes, monday, streak, todaySession, volume } from './model'
 
 export function Week({ plans, personal, today, history, save, start, setDetail, dialog, setDialog }) {
   const touch = useRef()
@@ -186,6 +188,13 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
           </Button>
         </Sheet>
       )}
+      {dialog?.guide && (
+        <Guide
+          exercise={dialog.guide}
+          history={history}
+          close={() => setDialog({ preview: dialog.from })}
+        />
+      )}
       {dialog?.readOnly && <Replay plan={dialog.readOnly} close={() => setDialog(null)} />}
       {preview && (
         <Sheet title={preview.active ? preview.name : 'Rest day'} close={() => setDialog(null)}>
@@ -206,13 +215,24 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
               Preview workout
             </Button>
           )}
+          {preview.active && (
+            <Muscles
+              title={'About ' + Math.round(preview.items.reduce((n, e) => n + e.count, 0) * 2.5) + ' min'}
+              sets={preview.items.flatMap((e) => Array(e.count).fill(e))}
+            />
+          )}
           {preview.items.map((e, i) => (
-            <div key={i} className="row py-2">
-              <b>{e.name}</b>
+            <button
+              key={i}
+              className="row w-full py-2 text-left"
+              onClick={() => setDialog({ guide: e, from: preview })}
+            >
+              <b className="flex-1">{e.name}</b>
               <p>
-                {e.count} {e.count === 1 ? 'set' : 'sets'}
+                {e.count} × {e.target || '8-12'}
               </p>
-            </div>
+              <ChevronRight size={16} />
+            </button>
           ))}
           <Button
             className="w-full"
@@ -255,6 +275,80 @@ export function Sheet({ title, close, children }) {
   )
 }
 
+export function Guide({ exercise, history, close }) {
+  const past = history.filter((s) => s.sets.some((row) => row.name === exercise.name))
+  return (
+    <Sheet title={exercise.name} close={close}>
+      <small>
+        {exercise.muscle} · {exercise.focus || 'Custom exercise'}
+      </small>
+      {exercise.guide && <p>{exercise.guide}</p>}
+      {!!exercise.secondary?.length && <p>Also works {exercise.secondary.join(', ')}</p>}
+      <a
+        className="block text-primary py-2"
+        target="_blank"
+        rel="noreferrer"
+        href={
+          exercise.video ||
+          'https://www.youtube.com/results?search_query=' +
+            encodeURIComponent(exercise.name + ' proper form')
+        }
+      >
+        {exercise.video ? 'Watch your video' : 'Find a form video on YouTube'} ›
+      </a>
+      <h3>Past sessions</h3>
+      {!past.length && <p>No previous sets.</p>}
+      {past.map((s) => (
+        <div className="panel" key={s.id}>
+          <b>
+            {s.name} · {format(s.completedAt, 'd MMM yyyy')}
+          </b>
+          {s.sets
+            .filter((row) => row.name === exercise.name)
+            .map((r, i) => (
+              <div className="row py-1" key={i}>
+                <span>Set {r.number}</span>
+                <span>
+                  {r.weight ? r.weight + ' kg × ' : ''}
+                  {r.reps} reps
+                </span>
+                <span className={'effort ' + r.effort}>{r.effort}</span>
+              </div>
+            ))}
+        </div>
+      ))}
+    </Sheet>
+  )
+}
+
+function Muscles({ title, sets }) {
+  const totals = [...breakdown([{ sets }])].sort((a, b) => b[1].volume - a[1].volume)
+  const sum = totals.reduce((n, [, g]) => n + g.volume, 0)
+  // Assign the leftover points to the largest fractions so the display totals 100%.
+  const raw = totals.map(([, g]) => (g.volume / sum) * 100)
+  const shares = raw.map(Math.floor)
+  const remainder = 100 - shares.reduce((a, b) => a + b, 0)
+  raw
+    .map((n, i) => ({ i, fraction: n - shares[i] }))
+    .sort((a, b) => b.fraction - a.fraction)
+    .slice(0, remainder)
+    .forEach(({ i }) => shares[i]++)
+  return (
+    <div className="panel my-3">
+      {title && <small>{title}</small>}
+      {totals.map(([name, g], i) => (
+        <div key={name} className="row py-1">
+          <span className="w-24">{name}</span>
+          <div className="track flex-1 !mt-0">
+            <div style={{ width: (g.volume / sum) * 100 + '%' }} />
+          </div>
+          <span className="w-10 text-right">{shares[i]}%</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function Stats({ sessions }) {
   const sets = sessions.flatMap((s) => s.sets)
   return (
@@ -286,6 +380,8 @@ export function Overview({ history, today, setDetail, setTab, plans, personal, s
   const goal = plans.filter((p) => p.active).length
   const milestone = history.find((s) => s.sets.some((row) => row.pr))
   const record = milestone?.sets.find((row) => row.pr)
+  const run = streak(history, plans, today)
+  const bests = history.flatMap((s) => s.sets).filter((row) => row.pr).length
   return (
     <>
       <div className="hero">
@@ -339,6 +435,18 @@ export function Overview({ history, today, setDetail, setTab, plans, personal, s
         </>
       )}
       <Stats sessions={week} />
+      {history.length > 0 && (
+        <div className="row panel mb-3">
+          <span className="flex items-center gap-2">
+            <Flame size={20} className="text-primary" />
+            <b>{run}</b> day streak
+          </span>
+          <span className="flex items-center gap-2">
+            <Trophy size={20} color="gold" />
+            <b>{bests}</b> personal {bests === 1 ? 'best' : 'bests'}
+          </span>
+        </div>
+      )}
       {record && (
         <button className="panel row w-full text-left" onClick={() => setDetail(milestone.id)}>
           <Trophy size={22} color="gold" className="shrink-0" />
@@ -424,17 +532,6 @@ function Replay({ plan, session, close }) {
 }
 
 export function Details({ session, close, dialog, setDialog }) {
-  const totals = [...breakdown([session])].sort((a, b) => b[1].volume - a[1].volume)
-  const sum = totals.reduce((n, [, g]) => n + g.volume, 0)
-  // Assign the leftover points to the largest fractions so the display totals 100%.
-  const raw = totals.map(([, g]) => (g.volume / sum) * 100)
-  const shares = raw.map(Math.floor)
-  const remainder = 100 - shares.reduce((a, b) => a + b, 0)
-  raw
-    .map((n, i) => ({ i, fraction: n - shares[i] }))
-    .sort((a, b) => b.fraction - a.fraction)
-    .slice(0, remainder)
-    .forEach(({ i }) => shares[i]++)
   return (
     <>
       <button className="flex gap-2 items-center mb-5" onClick={close}>
@@ -456,17 +553,7 @@ export function Details({ session, close, dialog, setDialog }) {
           </Button>
           {dialog?.replay && <Replay session={session} close={() => setDialog(null)} />}
           <h2>Muscle focus</h2>
-          <div className="panel my-3">
-            {totals.map(([name, g], i) => (
-              <div key={name} className="row py-1">
-                <span className="w-24">{name}</span>
-                <div className="track flex-1 !mt-0">
-                  <div style={{ width: (g.volume / sum) * 100 + '%' }} />
-                </div>
-                <span className="w-10 text-right">{shares[i]}%</span>
-              </div>
-            ))}
-          </div>
+          <Muscles sets={session.sets} />
         </>
       )}
       {!session.sets.length && <p>This older workout has no linked set details.</p>}
@@ -497,10 +584,10 @@ export function Progress({ history, today, personal, save, dialog, setDialog }) 
   const from = addWeeks(monday(today), offset)
   const week = history.filter((s) => s.completedAt >= from && s.completedAt < addWeeks(from, 1))
   const records = new Map()
-  for (const set of history.flatMap((s) => s.sets)) {
-    if (score(set) > (records.get(set.name)?.score || 0))
-      records.set(set.name, { ...set, score: score(set) })
-  }
+  for (const { completedAt, sets } of history)
+    for (const set of sets)
+      if (score(set) >= (records.get(set.name)?.score || 0))
+        records.set(set.name, { ...set, score: score(set), completedAt })
   return (
     <>
       <h1 className="text-4xl">Muscle map</h1>
@@ -528,7 +615,10 @@ export function Progress({ history, today, personal, save, dialog, setDialog }) 
       <p>Highest weight × reps, or most bodyweight reps.</p>
       {Array.from(records, ([name, s]) => (
         <div key={name} className="row py-3 border-b">
-          <b>{name}</b>
+          <div>
+            <b>{name}</b>
+            <p>{format(s.completedAt, 'd MMM yyyy')}</p>
+          </div>
           <p>
             {s.weight ? s.weight + ' kg × ' : ''}
             {s.reps} reps
@@ -613,7 +703,7 @@ export function Nutrition({ personal, save, today }) {
   )
 }
 
-export function Account({ name, personal, save, logout, dialog, setDialog, check }) {
+export function Account({ name, username, google, personal, save, logout, dialog, setDialog, check }) {
   return (
     <>
       <Profile {...{ name, personal, save, dialog, setDialog, Sheet }} />
@@ -627,8 +717,10 @@ export function Account({ name, personal, save, logout, dialog, setDialog, check
             : 'All finished workouts are in the cloud.'}
         </p>
         <p>
-          Your profile edits, draft, routine edits, goals and food log stay on this phone. Keep the app
-          installed until all workouts sync.
+          {personal.dirty?.length
+            ? 'Your latest plan changes have not reached your account yet.'
+            : 'Your plan, targets, rest times and food log are saved to your account.'}{' '}
+          Pictures and unfinished workouts stay on this phone.
         </p>
         <Button variant="outline" className="w-full" onClick={() => check()}>
           Sync now
@@ -644,20 +736,10 @@ export function Account({ name, personal, save, logout, dialog, setDialog, check
           ))}
         </select>
       </label>
-      <Button
-        variant="ghost"
-        className="w-full mt-5"
-        disabled={!!personal.pending.length}
-        onClick={() => setDialog({ unlink: true })}
-      >
-        Unlink phone
-      </Button>
-      <ConfirmDialog
-        isOpen={dialog?.unlink}
-        onClose={() => setDialog(null)}
-        title="Unlink this phone?"
-        description="You will need a new approval from your Convex project to reconnect."
-        onConfirm={logout}
+      <Security
+        {...{ username, google, logout, dialog, setDialog }}
+        refresh={() => check()}
+        pending={!!personal.pending.length}
       />
     </>
   )

@@ -1,47 +1,57 @@
 import { registerPlugin } from '@capacitor/core'
 import { ConvexHttpClient } from 'convex/browser'
 import { api } from '../../convex/_generated/api'
+import { googleClientId } from '../../convex/googleClient'
 
 const native = registerPlugin('WorkoutSync')
 export const config = await native.configuration()
+export const hasGoogle = !!googleClientId
 const client = new ConvexHttpClient(config.url)
 const sessionKey = 'vigor.phone.session'
 const cacheKey = 'vigor.phone.snapshot'
+const session = () => localStorage.getItem(sessionKey)
 export const cached = () => JSON.parse(localStorage.getItem(cacheKey))
 
-const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
-export async function pairingCode() {
-  let secret = localStorage.getItem('deviceProof')
-  if (!secret) {
-    secret = hex(crypto.getRandomValues(new Uint8Array(32)))
-    localStorage.setItem('deviceProof', secret)
-  }
-  return hex(
-    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret))),
-  ).slice(0, 24)
+// Shows the fingerprint prompt. Rejects when the person cancels it.
+export const unlock = () => native.unlock()
+
+function begin({ token, error }) {
+  if (token) localStorage.setItem(sessionKey, token)
+  return error
 }
 
-export async function pair() {
-  const secret = localStorage.getItem('deviceProof')
-  const token = await client.mutation(api.mobile.pair, { secret })
-  if (!token) return false
-  localStorage.removeItem('deviceProof')
-  localStorage.setItem(sessionKey, token)
-  return true
+async function googleClient() {
+  const { token } = await native.google({ clientId: googleClientId })
+  const google = new ConvexHttpClient(config.url)
+  google.setAuth(token)
+  return google
 }
 
-export async function disconnect() {
-  const sessionToken = localStorage.getItem(sessionKey)
-  await client.mutation(api.users.signOutSession, { sessionToken })
+// Each of these returns an error message, or undefined when it worked.
+export const signIn = async (username, password) =>
+  begin(await client.mutation(api.users.signIn, { username, password }))
+export const signInWithGoogle = async () =>
+  begin(await (await googleClient()).mutation(api.users.signInWithGoogle, {}))
+export const linkGoogle = async () =>
+  (await (await googleClient()).mutation(api.users.linkGoogle, { sessionToken: session() })).error
+export const setLogin = async (username, password) =>
+  (await client.mutation(api.users.setLogin, { sessionToken: session(), username, password })).error
+
+export async function signOut() {
+  await client.mutation(api.users.signOutSession, { sessionToken: session() })
   localStorage.removeItem(sessionKey)
   localStorage.removeItem(cacheKey)
+  localStorage.removeItem('vigor.lock')
 }
 
+export const saveState = (state) =>
+  client.mutation(api.mobile.saveState, { sessionToken: session(), state })
+
 export async function refresh() {
-  const sessionToken = localStorage.getItem(sessionKey)
+  const sessionToken = session()
   if (!sessionToken) return null
   const snapshot = await client.query(api.mobile.snapshot, { sessionToken })
-  if (sessionToken !== localStorage.getItem(sessionKey)) return null
+  if (sessionToken !== session()) return null
   if (!snapshot) {
     localStorage.removeItem(sessionKey)
     localStorage.removeItem(cacheKey)
@@ -52,11 +62,5 @@ export async function refresh() {
   return snapshot
 }
 
-export const enqueue = (session) =>
-  native.enqueue({
-    args: {
-      ...session,
-      items: session.items.map(({ secondary: _local, ...entry }) => entry),
-      sessionToken: localStorage.getItem(sessionKey),
-    },
-  })
+export const enqueue = (workout) =>
+  native.enqueue({ args: { ...workout, sessionToken: session() } })

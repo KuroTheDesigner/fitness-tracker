@@ -1,6 +1,5 @@
 import { exercises, describe } from './exercises'
-import { startOfWeek, addDays, isSameDay } from 'date-fns'
-import { calculateEfficacy } from '@/utils/performanceMath'
+import { startOfWeek, startOfDay, addDays, isSameDay } from 'date-fns'
 
 export const days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
 export const monday = (date) => startOfWeek(date, { weekStartsOn: 1 })
@@ -9,8 +8,21 @@ export const dateOf = (today, i) => addDays(monday(today), i)
 export const todaySession = (history, date) => history.find((s) => isSameDay(s.completedAt, date))
 export const minutes = (seconds) =>
   Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
-export const volume = (sets) => sets.reduce((sum, s) => sum + calculateEfficacy(s.weight, s.reps), 0)
+export const volume = (sets) => sets.reduce((sum, s) => sum + (s.weight || 0) * s.reps, 0)
 export const score = (s) => (Number(s.weight) || 1) * Number(s.reps)
+export const repRanges = ['3-5', '5-8', '8-12', '10-15', '15-20']
+
+// Rest days never break a streak. A missed training day does, but today stays open until it ends.
+export function streak(history, plans, today) {
+  const trained = new Set(history.map((s) => startOfDay(s.completedAt).getTime()))
+  const first = Math.min(...trained)
+  let count = 0
+  for (let day = startOfDay(today); day.getTime() >= first; day = addDays(day, -1)) {
+    if (trained.has(day.getTime())) count++
+    else if (plans[dayIndex(day)].active && !isSameDay(day, today)) break
+  }
+  return count
+}
 export const muscles = [
   'Chest',
   'Back',
@@ -54,25 +66,21 @@ export function catalog(snapshot, personal) {
   return Array.from(new Map(all.map((e) => [e.name.toLowerCase(), e])).values())
 }
 
-export function schedule(snapshot, personal) {
+export function schedule(personal) {
   if (personal.week)
     return personal.week.map((p) => ({
       ...p,
       active: personal.active[p.day] ?? p.active,
       items: personal.plans[p.day].map(describe),
     }))
-  let letter = 0
-  const defaults = snapshot.plans.length ? snapshot.plans : [0, 2, 4].map((i) => ({ day: days[i] }))
-  const names = days.map((day) => (defaults.some((p) => p.day === day) ? letter++ : null))
+  // A new account trains Monday, Wednesday and Friday as workouts A, B and C.
   return days.map((day, i) => {
-    const plan = defaults.find((p) => p.day === day)
-    const index = names[i] ?? letter++
-    const fallback = Array.from({ length: 3 }, (_, j) => ({
+    const index = [0, 3, 1, 4, 2, 5, 6][i]
+    const items = Array.from({ length: 3 }, (_, j) => ({
       ...starter[(index * 3 + j) % starter.length],
       count: 3,
     }))
-    const items = personal.plans[day] || (plan?.items?.length ? plan.items : fallback)
-    return { day, name: 'Workout ' + 'ABCDEFG'[index], items, active: personal.active[day] ?? !!plan }
+    return { day, name: 'Workout ' + 'ABCDEFG'[index], items, active: index < 3 }
   })
 }
 
@@ -90,13 +98,13 @@ export function finishSession(draft, owner) {
   const completedAt = Date.now()
   return {
     owner,
-    day: draft.day,
     name: draft.name,
     clientId: draft.clientId,
     completedAt,
     duration: Math.max(0, Math.floor((completedAt - draft.started) / 1000)),
-    items: draft.items.map(({ id, name, muscle, secondary, body, group, sets }) => ({
+    items: draft.items.map(({ id, name, muscle, secondary, video, body, group, sets }) => ({
       secondary,
+      video,
       id,
       name,
       muscle,
@@ -134,10 +142,6 @@ export function historyWithPending(snapshot, pending) {
     })
   const history = [...local, ...cloud].sort((a, b) => a.completedAt - b.completedAt)
   const best = new Map()
-  for (const row of snapshot.legacy) {
-    const name = lookup.get(row.exerciseId)?.name
-    best.set(name, Math.max(best.get(name) || 0, score(row)))
-  }
   for (const session of history) {
     const records = new Map()
     for (const row of session.sets) {

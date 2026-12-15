@@ -3,9 +3,19 @@ package com.oshiogwe.fitnesstracker;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
+import androidx.biometric.BiometricManager.Authenticators;
+import androidx.biometric.BiometricPrompt;
+import androidx.core.content.ContextCompat;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialException;
 import androidx.work.*;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import org.json.JSONObject;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -28,6 +38,38 @@ public class WorkoutSync extends Plugin {
 
     private static String endpoint(Context context) {
         return debug(context) ? "https://fine-mink-251.convex.cloud" : "https://warmhearted-hummingbird-551.convex.cloud";
+    }
+
+    // Accepts a fingerprint or face, or the phone's own PIN when those fail.
+    @PluginMethod public void unlock(PluginCall call) {
+        getActivity().runOnUiThread(() -> new BiometricPrompt(getActivity(),
+            ContextCompat.getMainExecutor(getContext()), new BiometricPrompt.AuthenticationCallback() {
+                @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
+                    call.resolve();
+                }
+                @Override public void onAuthenticationError(int code, CharSequence message) {
+                    call.reject(message.toString());
+                }
+            }).authenticate(new BiometricPrompt.PromptInfo.Builder()
+                .setTitle("Unlock Vigor")
+                .setAllowedAuthenticators(Authenticators.BIOMETRIC_WEAK | Authenticators.DEVICE_CREDENTIAL)
+                .build()));
+    }
+
+    @PluginMethod public void google(PluginCall call) {
+        GetCredentialRequest request = new GetCredentialRequest.Builder()
+            .addCredentialOption(new GetSignInWithGoogleOption.Builder(call.getString("clientId")).build()).build();
+        CredentialManager.create(getContext()).getCredentialAsync(getActivity(), request, null,
+            ContextCompat.getMainExecutor(getContext()),
+            new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                @Override public void onResult(GetCredentialResponse result) {
+                    call.resolve(new JSObject().put("token",
+                        GoogleIdTokenCredential.createFrom(result.getCredential().getData()).getIdToken()));
+                }
+                @Override public void onError(GetCredentialException error) {
+                    call.reject(error.getMessage());
+                }
+            });
     }
 
     @PluginMethod public void enqueue(PluginCall call) {

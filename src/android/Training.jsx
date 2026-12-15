@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react'
 import ExerciseCards from './ExerciseCards'
-import { format } from 'date-fns'
 import { ArrowLeft, ArrowUp, Check, Plus, Timer, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import EffortRating from '@/components/workout/EffortRating'
-import { Sheet } from './Screens'
-import { minutes, muscles } from './model'
+import { Guide, Sheet } from './Screens'
+import { minutes, muscles, repRanges, score } from './model'
 
 function Clock({ draft, stop }) {
   const [now, setNow] = useState(Date.now)
@@ -24,10 +23,24 @@ function Clock({ draft, stop }) {
   )
 }
 
+const colors = ['#00ff66', '#ffd54b', '#ff9657', '#66d9ff']
+function Party({ done }) {
+  return (
+    <div className="party" onAnimationEnd={(e) => e.target === e.currentTarget && done()}>
+      <b>New personal best!</b>
+      {Array.from({ length: 20 }, (_, i) => (
+        <i key={i} style={{ '--angle': i * 18 + 'deg', background: colors[i % 4] }} />
+      ))}
+    </div>
+  )
+}
+
 function Library({ library, used = [], add, close, swap, pair, confirm }) {
   const [term, setTerm] = useState('')
   const [body, setBody] = useState(false)
   const [muscle, setMuscle] = useState('Chest')
+  const [secondary, setSecondary] = useState([])
+  const [video, setVideo] = useState('')
   const [selected, setSelected] = useState([])
   const [filter, setFilter] = useState('')
   const query = term.trim().toLowerCase()
@@ -81,7 +94,49 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
                 Bodyweight
               </label>
             </div>
-            <Button className="w-full" onClick={() => add({ name: term.trim(), muscle, body })}>
+            <p>Also works</p>
+            <div className="flex flex-wrap gap-2">
+              {muscles
+                .filter((m) => m !== muscle && m !== 'Other')
+                .map((m) => (
+                  <button
+                    key={m}
+                    aria-pressed={secondary.includes(m)}
+                    className={
+                      'rounded-full border px-3 py-1 text-sm ' +
+                      (secondary.includes(m) ? 'bg-primary text-black' : '')
+                    }
+                    onClick={() =>
+                      setSecondary(
+                        secondary.includes(m) ? secondary.filter((x) => x !== m) : [...secondary, m],
+                      )
+                    }
+                  >
+                    {m}
+                  </button>
+                ))}
+            </div>
+            <input
+              className="w-full"
+              type="url"
+              maxLength={300}
+              value={video}
+              onChange={(e) => setVideo(e.target.value.trim())}
+              placeholder="Video link, optional (https://…)"
+            />
+            <Button
+              className="w-full"
+              disabled={!!video && !/^https:\/\/\S+\.\S+$/.test(video)}
+              onClick={() =>
+                add({
+                  name: term.trim(),
+                  muscle,
+                  body,
+                  secondary: secondary.filter((m) => m !== muscle),
+                  video: video || undefined,
+                })
+              }
+            >
               Create exercise
             </Button>
           </div>
@@ -132,7 +187,6 @@ export default function Training({
   personal,
   history,
   library,
-  legacy,
   save,
   finish,
   close,
@@ -144,6 +198,7 @@ export default function Training({
   const all = items.flatMap((e) => e.sets)
   const count = all.filter((s) => s.effort).length
   const dismiss = () => setDialog(null)
+  const [party, setParty] = useState(false)
   const patch = (fields) => save({ draft: { ...draft, ...fields } })
   const edit = (i, fields, extra = {}) =>
     patch({ items: items.map((e, j) => (j === i ? { ...e, ...fields } : e)), ...extra })
@@ -206,8 +261,7 @@ export default function Training({
       </div>
       <ExerciseCards
         rest={personal.rest}
-        setRest={(rest) => save({ rest })}
-        {...{ items, history, legacy, move, editSet, patch, setDialog }}
+        {...{ items, history, move, editSet, patch, setDialog }}
       />
       <Button
         className="w-full"
@@ -226,12 +280,20 @@ export default function Training({
       <Button className="w-full" variant="ghost" onClick={() => setDialog({ type: 'discard' })}>
         Discard workout
       </Button>
+      {party && <Party done={() => setParty(false)} />}
       {dialog?.type === 'effort' && (
         <EffortRating
           exerciseName={selected.name}
           onSkip={dismiss}
           onSelect={(effort) => {
-            editSet(index, dialog.j, { effort }, { restUntil: Date.now() + personal.rest * 1000 })
+            const rest = selected.rest ?? personal.rest
+            editSet(index, dialog.j, { effort }, { restUntil: Date.now() + rest * 1000 })
+            const others = [
+              ...history.flatMap((s) => s.sets).filter((s) => s.name === selected.name),
+              ...selected.sets.filter((s) => s.effort),
+            ]
+            if (others.length && score(selected.sets[dialog.j]) > Math.max(...others.map(score)))
+              setParty(true)
             dismiss()
           }}
         />
@@ -245,6 +307,17 @@ export default function Training({
           >
             Form guide & history
           </Button>
+          <label className="row">
+            Target reps
+            <select
+              value={selected.target || '8-12'}
+              onChange={(e) => edit(index, { target: e.target.value })}
+            >
+              {repRanges.map((r) => (
+                <option key={r}>{r}</option>
+              ))}
+            </select>
+          </label>
           {items.some((e) => e !== selected && (!selected.group || selected.group !== e.group)) && (
             <Button
               className="w-full"
@@ -303,41 +376,7 @@ export default function Training({
           confirm={(others) => join(index, others)}
         />
       )}
-      {dialog?.type === 'info' && (
-        <Sheet title={selected.name} close={dismiss}>
-          <small>
-            {selected.muscle} · {selected.focus || 'Custom exercise'}
-          </small>
-          {selected.guide && <p>{selected.guide}</p>}
-          {!!selected.secondary?.length && <p>Also works {selected.secondary.join(', ')}</p>}
-          <h3>Past sessions</h3>
-          {!history.some((s) => s.sets.some((row) => row.name === selected.name)) && (
-            <p>No previous sets.</p>
-          )}
-          {history.map((s) => {
-            const rows = s.sets.filter((row) => row.name === selected.name)
-            return (
-              !!rows.length && (
-                <div className="panel" key={s.id}>
-                  <b>
-                    {s.name} · {format(s.completedAt, 'd MMM yyyy')}
-                  </b>
-                  {rows.map((r, i) => (
-                    <div className="row py-1" key={i}>
-                      <span>Set {r.number}</span>
-                      <span>
-                        {r.weight ? r.weight + ' kg × ' : ''}
-                        {r.reps} reps
-                      </span>
-                      <span className={'effort ' + r.effort}>{r.effort}</span>
-                    </div>
-                  ))}
-                </div>
-              )
-            )
-          })}
-        </Sheet>
-      )}
+      {dialog?.type === 'info' && <Guide exercise={selected} history={history} close={dismiss} />}
       {dialog?.type === 'library' && (
         <Library
           library={library}

@@ -4,5 +4,13 @@
   "loggingBehavior": "none",
   "webDir": "dist-android",
   "backgroundColor": "#090b0c",
-  "android": { "adjustMarginsForEdgeToEdge": "auto" }
+  "android": {
+    "adjustMarginsForEdgeToEdge": "auto"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_weight",
+      "iconColor": "#00FF66"
+    }
+  }
 }

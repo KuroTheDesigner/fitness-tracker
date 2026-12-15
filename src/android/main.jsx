@@ -6,56 +6,18 @@ import '@fontsource/bebas-neue/latin-400.css'
 import '@fontsource-variable/outfit'
 import '@/index.css'
 import './phone.css'
-import { Button } from '@/components/ui/Button'
 import BottomNav from '@/components/layout/BottomNav'
-import { cached, config, disconnect, enqueue, pair, pairingCode, refresh } from './sync'
+import { cached, config, enqueue, refresh, saveState, signOut } from './sync'
 import { catalog, finishSession, historyWithPending, schedule, startSession } from './model'
 import { Overview, Week, Progress, Details, Nutrition, Account } from './Screens'
 import Training from './Training'
+import { Locked, SignIn, lockOn } from './SignIn'
+import { alertAt } from './rest'
 
 const tabs = ['nutrition', 'dashboard', 'workout', 'progress', 'account']
-
-function LinkPhone({ connect, offline }) {
-  const [code, setCode] = useState('')
-  const [message, setMessage] = useState('')
-  const [busy, setBusy] = useState(false)
-  useEffect(() => {
-    pairingCode().then(setCode)
-  }, [])
-  async function link() {
-    setBusy(true)
-    try {
-      if (await pair()) await connect()
-      else setMessage('Waiting for approval. Check the code and try again.')
-    } catch {
-      setMessage('Could not connect. Check your internet and try again.')
-    } finally {
-      setBusy(false)
-      setCode(await pairingCode())
-    }
-  }
-  return (
-    <section className="flex flex-col justify-center min-h-screen gap-5 p-6">
-      <Dumbbell size={42} className="text-primary" />
-      <div>
-        <small>Vigor {config.debug && '· Dev'}</small>
-        <h1>Link this phone</h1>
-      </div>
-      <p>
-        Approve this code in your private Convex project to connect your workout history. You only need
-        internet for setup and syncing.
-      </p>
-      <div className="panel">
-        <small>Device code</small>
-        <div className="mt-2 font-mono text-sm text-white">{code.match(/.{4}/g)?.join(' ')}</div>
-      </div>
-      <Button disabled={!code || busy} onClick={link}>
-        {busy ? 'Connecting…' : 'Connect account'}
-      </Button>
-      <p role="status">{message || (offline && 'Connect to the internet to finish setup.')}</p>
-    </section>
-  )
-}
+// These settings also live in the account, so a new phone gets them back.
+const synced = ['week', 'plans', 'active', 'rest', 'targets', 'meals', 'nickname']
+const LOCK_AFTER = 5 * 60000
 
 function Tracker() {
   const [snapshot, setSnapshot] = useState(cached)
@@ -66,6 +28,7 @@ function Tracker() {
   const [training, setTraining] = useState(false)
   const [dialog, setDialog] = useState(null)
   const [today, setToday] = useState(new Date())
+  const [locked, setLocked] = useState(lockOn)
   const [personal, setPersonal] = useState(() =>
     snapshot ? JSON.parse(localStorage.getItem('vigor.' + snapshot.userId)) : null,
   )
@@ -73,7 +36,9 @@ function Tracker() {
   const checking = useRef(false)
   const touch = useRef()
   const save = useCallback((patch) => {
-    const next = { ...current.current, ...patch }
+    const edited = Object.keys(patch).filter((key) => synced.includes(key))
+    const dirty = [...new Set([...(current.current.dirty || []), ...edited])]
+    const next = { ...current.current, dirty, ...patch }
     try {
       localStorage.setItem('vigor.' + next.userId, JSON.stringify(next))
     } catch {
@@ -107,17 +72,27 @@ function Tracker() {
           rest: 90,
         }
       }
-      // Import the weekly plan once. Uploading a new day also creates a cloud
-      // workout, which must never renumber the other routines on this phone.
-      if (!current.current.week) {
-        const week = schedule(data, current.current)
-        current.current.week = week.map(({ day, name, active }) => ({ day, name, active }))
-        current.current.plans = Object.fromEntries(week.map((p) => [p.day, p.items]))
+      const local = current.current
+      const remote = data.state || {}
+      // A setting stays unsaved until the account holds exactly what this phone holds.
+      const dirty = synced.filter((key) => {
+        const mine = JSON.stringify(local[key])
+        if (mine === undefined || mine === remote[key]) return false
+        return remote[key] === undefined || local.dirty?.includes(key)
+      })
+      const next = {
+        dirty,
+        pending: local.pending.filter((p) => !data.history.some((s) => s.id === p.clientId)),
       }
-      const pending = current.current.pending.filter(
-        (p) => !data.history.some((s) => s.id === p.clientId),
-      )
-      if (!save({ pending })) setPersonal(current.current)
+      for (const key of synced)
+        if (remote[key] !== undefined && !dirty.includes(key)) next[key] = JSON.parse(remote[key])
+      if (!local.week && !next.week) {
+        const week = schedule(local)
+        next.week = week.map(({ day, name, active }) => ({ day, name, active }))
+        next.plans = Object.fromEntries(week.map((p) => [p.day, p.items]))
+        next.dirty = [...new Set([...dirty, 'week', 'plans'])]
+      }
+      if (!save(next)) setPersonal(current.current)
       setSnapshot(data)
     },
     [save],
@@ -130,6 +105,11 @@ function Tracker() {
       if (submit) setState(navigator.onLine ? 'Checking' : 'Offline')
       try {
         if (submit) for (const session of current.current?.pending || []) await enqueue(session)
+        const edits = current.current?.dirty || []
+        if (edits.length)
+          await saveState(
+            Object.fromEntries(edits.map((key) => [key, JSON.stringify(current.current[key])])),
+          )
         const data = await refresh()
         load(data)
         setState('Synced')
@@ -154,11 +134,17 @@ function Tracker() {
     const interval = setInterval(() => {
       if (document.hidden) return
       setToday(new Date())
-      if (navigator.onLine && (current.current?.pending.length || ++ticks % 10 === 0)) check(false)
+      if (navigator.onLine && (current.current?.pending.length || current.current?.dirty?.length || ++ticks % 10 === 0)) check(false)
     }, 6000)
     const offline = () => setState('Offline')
+    let hiddenAt = Date.now()
     const show = () => {
-      if (!document.hidden) resume()
+      if (document.hidden) {
+        hiddenAt = Date.now()
+        return
+      }
+      if (lockOn() && Date.now() - hiddenAt > LOCK_AFTER) setLocked(true)
+      resume()
     }
     document.addEventListener('visibilitychange', show)
     window.addEventListener('online', resume)
@@ -186,10 +172,21 @@ function Tracker() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [tab, detail, training])
+  const restUntil = personal?.draft?.restUntil
+  useEffect(() => alertAt(restUntil), [restUntil])
 
   if (snapshot && !personal) return <section className="p-6">Opening workouts…</section>
-  if (!snapshot) return <LinkPhone offline={state === 'Offline'} connect={() => check()} />
-  const plans = schedule(snapshot, personal)
+  if (!snapshot)
+    return (
+      <SignIn
+        connect={() => {
+          setLocked(false)
+          return check()
+        }}
+      />
+    )
+  if (locked) return <Locked open={() => setLocked(false)} />
+  const plans = schedule(personal)
   const history = historyWithPending(snapshot, personal.pending)
   const library = catalog(snapshot, personal)
   const { draft, pending } = personal
@@ -215,10 +212,10 @@ function Tracker() {
   }
   const logout = async () => {
     try {
-      await disconnect()
+      await signOut()
       load(null)
     } catch {
-      setError('Connect to the internet to unlink this phone.')
+      setError('Connect to the internet to sign out.')
     }
   }
   const props = {
@@ -239,7 +236,16 @@ function Tracker() {
     dashboard: <Overview {...props} />,
     progress: <Progress {...props} />,
     nutrition: <Nutrition {...props} />,
-    account: <Account {...props} name={snapshot.name} logout={logout} check={check} />,
+    account: (
+      <Account
+        {...props}
+        name={snapshot.name}
+        username={snapshot.username}
+        google={snapshot.google}
+        logout={logout}
+        check={check}
+      />
+    ),
   }
   const status = pending.length ? pending.length + ' pending' : state
   const view = history.find((s) => s.id === detail)
@@ -293,7 +299,6 @@ function Tracker() {
       {training && draft ? (
         <Training
           {...props}
-          legacy={snapshot.legacy}
           finish={finish}
           close={() => {
             setDialog(null)

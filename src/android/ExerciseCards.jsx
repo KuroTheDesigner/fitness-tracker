@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { Check, ChevronsDown, ChevronsUp, Ellipsis, Plus, Trash2, Trophy } from 'lucide-react'
+import { Check, ChevronsDown, ChevronsUp, Ellipsis, Plus, Timer, Trash2, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import DragHandle from './DragHandle'
@@ -50,7 +50,7 @@ function ExerciseHeading({ e, i, letter, move, menu, pr }) {
             {e.name}
           </b>
           <p>
-            {e.muscle} · {e.body ? 'Bodyweight' : 'Weighted'}
+            {e.muscle} · {e.target || '8-12'} reps
           </p>
         </div>
         {pr && <b className="text-yellow-300 text-xs">PR</b>}
@@ -138,9 +138,7 @@ function SetRow({ entry, j, editSet, rate }) {
 export default function ExerciseCards({
   items,
   history,
-  legacy,
   rest,
-  setRest,
   move,
   editSet,
   patch,
@@ -154,8 +152,6 @@ export default function ExerciseCards({
     const previous = history
       .map((s) => s.sets.filter((row) => row.name === e.name))
       .filter((sets) => sets.length)
-    const old = legacy.filter((s) => s.exerciseId === e.id).sort((a, b) => b.completedAt - a.completedAt)
-    if (old.length) previous.push(old)
     const completed = e.sets.filter((s) => s.effort)
     group.push({
       e,
@@ -172,6 +168,9 @@ export default function ExerciseCards({
         average(completed) > average(previous[0]),
     })
   })
+  function setRest(group, value) {
+    patch({ items: items.map((e, i) => (group.some((x) => x.i === i) ? { ...e, rest: value } : e)) })
+  }
   function changeCount(group, delta) {
     patch({
       items: items.map((e, i) =>
@@ -185,6 +184,7 @@ export default function ExerciseCards({
     <>
       {[...groups].map(([key, group]) => {
         const count = Math.max(...group.map((x) => x.e.sets.length))
+        const seconds = group[0].e.rest ?? rest
         const complete = group.every((x) => x.e.sets.every((s) => s.effort))
         return (
           <div key={key}>
@@ -225,8 +225,12 @@ export default function ExerciseCards({
                 )),
               )}
               <label className="row mt-3 text-sm text-zinc-300">
-                Rest between sets
-                <select className="!py-2" value={rest} onChange={(event) => setRest(+event.target.value)}>
+                <span className="flex-1">Rest between sets</span>
+                <select
+                  className="!py-2"
+                  value={seconds}
+                  onChange={(event) => setRest(group, +event.target.value)}
+                >
                   {[0, 30, 60, 90, 120, 180].map((n) => (
                     <option key={n} value={n}>
                       {n ? minutes(n) : 'Off'}
@@ -235,6 +239,14 @@ export default function ExerciseCards({
                 </select>
               </label>
               <div className="row mt-3">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={!seconds}
+                  onClick={() => patch({ restUntil: Date.now() + seconds * 1000 })}
+                >
+                  <Timer /> Rest now
+                </Button>
                 <Button
                   size="sm"
                   variant="secondary"

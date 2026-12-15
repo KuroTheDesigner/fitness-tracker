@@ -8,15 +8,10 @@
  * @module
  */
 
-import type * as access from "../access.js";
-import type * as exercises from "../exercises.js";
-import type * as http from "../http.js";
-import type * as logging from "../logging.js";
+import type * as googleClient from "../googleClient.js";
+import type * as migrate from "../migrate.js";
 import type * as mobile from "../mobile.js";
-import type * as progress from "../progress.js";
-import type * as seed from "../seed.js";
 import type * as users from "../users.js";
-import type * as workouts from "../workouts.js";
 
 import type {
   ApiFromModules,
@@ -25,15 +20,10 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  access: typeof access;
-  exercises: typeof exercises;
-  http: typeof http;
-  logging: typeof logging;
+  googleClient: typeof googleClient;
+  migrate: typeof migrate;
   mobile: typeof mobile;
-  progress: typeof progress;
-  seed: typeof seed;
   users: typeof users;
-  workouts: typeof workouts;
 }>;
 
 /**
