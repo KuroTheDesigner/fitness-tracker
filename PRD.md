@@ -262,3 +262,11 @@
 The selected icon grows by about 10 px and performs one short gesture every six seconds. Nutrition cuts and lifts a bite, Dashboard lights its tiles, Workout lifts a weight, Progress traces an upward line and Account nods. Reduced motion keeps the static highlight.
 
 Verified all five selections, fixed labels, unchanged bar height and reduced motion in isolated 360 px Chromium previews with web and phone styles. Device testing remains separate.
+
+### Android Dev device test · 15 December 2026
+
+Run `python android_e2e.py SERIAL` with Python 3.10+ and Android platform tools on PATH. Open an already paired Vigor Dev 1.1 installation in portrait with an English UI and a dedicated synthetic account. Use the device identifier from `adb devices`. Keep the device unlocked and idle, with no other writers, a connection and no existing draft. Today's first set must have visible weight and reps fields. The test restarts Dev and adds one permanent test workout. If interrupted, check Dashboard for a test draft before retrying.
+
+- On the physical phone, zero reps disabled rating. A rated 12.5 kg × 8 set survived a force-stop. Reopening it disabled Finish until it was rated again. Saving 10 reps at Ideal effort added 125 kg, taking the week from 925 to 1,050 kg and five to six sets. The summary changed from pending to saved in the cloud. The read-only log retained the weight, reps and effort.
+- Additional manual checks covered all five tabs. The biceps target changed from six to three sets, persisted after restart and was restored to six. Weekly volume moved from 17% to 21% and back while coverage stayed at six of 13 groups. A 24 g meal survived restart and a swipe from Dashboard to Nutrition. Removing it restored zero entries. The display name editor opened and was dismissed without saving.
+- The automated repeat added another 125 kg. After restart the latest summary and read-only log matched. The previous week was empty. The runner initially reused a disabled arrow when returning. After the fix, a focused device check returned to five workouts, seven sets and 1,175 kg. The full run was not repeated after that last change.
