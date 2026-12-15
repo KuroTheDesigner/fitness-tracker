@@ -1,3 +1,4 @@
+import { checkOwner } from "./access";
 import { query, mutation } from "./_generated/server";
 import { v } from "convex/values";
 
@@ -65,7 +66,7 @@ const generateSessionToken = () => {
     return bytesToHex(bytes);
 };
 
-const hashToken = async (token: string) => {
+export const hashToken = async (token: string) => {
     const digest = await crypto.subtle.digest("SHA-256", encoder.encode(token));
     return bytesToHex(new Uint8Array(digest));
 };
@@ -87,7 +88,7 @@ const assertValidSignUp = ({ firstName, username, pin }: { firstName: string; us
     }
 };
 
-const issueCredentialSession = async (ctx: any, userId: any) => {
+export const issueCredentialSession = async (ctx: any, userId: any, ttl = SESSION_TTL_MS) => {
     const token = generateSessionToken();
     const tokenHash = await hashToken(token);
     const now = Date.now();
@@ -96,11 +97,17 @@ const issueCredentialSession = async (ctx: any, userId: any) => {
         userId,
         tokenHash,
         createdAt: now,
-        expiresAt: now + SESSION_TTL_MS,
+        expiresAt: now + ttl,
     });
 
     return token;
 };
+
+function profile(user: any) {
+    if (!user) return null;
+    const { credentialPinHash, credentialPinSalt, credentialPinIterations, ...safe } = user;
+    return safe;
+}
 
 // Get current user from Shoo identity
 export const current = query({
@@ -114,7 +121,7 @@ export const current = query({
             .withIndex("by_shooSubject", (q) => q.eq("shooSubject", identity.subject))
             .unique();
 
-        return user;
+        return profile(user);
     },
 });
 
@@ -270,7 +277,7 @@ export const getCurrentBySession = query({
         const user = await ctx.db.get(session.userId);
         if (!user) return null;
 
-        return user;
+        return profile(user);
     },
 });
 
@@ -296,7 +303,8 @@ export const signOutSession = mutation({
 export const getUser = query({
     args: { userId: v.id("users") },
     handler: async (ctx, args) => {
-        return await ctx.db.get(args.userId);
+        await checkOwner(ctx, args.userId);
+        return profile(await ctx.db.get(args.userId));
     },
 });
 
@@ -305,6 +313,7 @@ export const getOnboardingGuideState = query({
         userId: v.id("users"),
     },
     handler: async (ctx, args) => {
+        await checkOwner(ctx, args.userId);
         const user = await ctx.db.get(args.userId);
         const todayKey = getUtcDateKey();
 
@@ -335,6 +344,7 @@ export const upsertOnboardingGuideStep = mutation({
         step: v.union(v.literal("addedExercise"), v.literal("createdSuperset"), v.literal("separatedSuperset")),
     },
     handler: async (ctx, args) => {
+        await checkOwner(ctx, args.userId);
         const user = await ctx.db.get(args.userId);
         if (!user) throw new Error("User not found");
 
@@ -373,6 +383,7 @@ export const completeOnboarding = mutation({
         userId: v.id("users"),
     },
     handler: async (ctx, args) => {
+        await checkOwner(ctx, args.userId);
         const user = await ctx.db.get(args.userId);
         if (!user) throw new Error("User not found");
 

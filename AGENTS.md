@@ -3,9 +3,10 @@
 This file provides guidance to agents when working with code in this repository.
 
 ## Current Task
-- **Current Task:** Completed (2026-12-15) — Verified bottom navigation motion in isolated browser previews. Android Dev checks are documented in [PRD.md](PRD.md) and [BRD.md](BRD.md). No active task.
+- **Current Task:** None. All six Android 1.2.1 dropdowns checked on the Tecno.
 
 ## Build, lint, and test commands (project-specific)
+- For personal Android builds use JDK 21 and `npm run android:dev` or `npm run android:release`. See [ANDROID.md](ANDROID.md) for pairing and in-place updates. Use the connected TECNO and Vigor Dev for workout testing to keep test records separate.
 - `npm run screenshot:github:verified` runs [`capture-github-with-state.mjs`](capture-github-with-state.mjs); it requires an existing Chrome profile at `C:/Users/Oshiogwe Ugbodaga/.gemini/antigravity-browser-profile` and fails intentionally when GitHub auth state is missing.
 - There is no `npm test` script in [`package.json`](package.json); functional validation is done with Playwright Python audits (for example [`tmp_deep_onboarding_audit.py`](tmp_deep_onboarding_audit.py) and [`audit_app.py`](audit_app.py)).
 - Single-test workflow is not parameterized; run one script per scenario and trim that script’s `main()` steps when you need a narrower check.

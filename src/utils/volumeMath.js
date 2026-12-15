@@ -1,3 +1,13 @@
+// Count a muscle only once per set, even if two equipment labels map to the same group.
+export function muscleCredits(primary, secondary = []) {
+    const credits = new Map();
+    if (primary) credits.set(primary, 1);
+    for (const muscle of secondary) {
+        if (muscle && muscle !== primary) credits.set(muscle, 0.5);
+    }
+    return credits;
+}
+
 /**
  * Aggregates exercise sets into a comprehensive Muscle Volume Tracker.
  * Rules: 
@@ -22,19 +32,9 @@ export function aggregateMuscleVolumes(completedSets, exercises, customTargets =
         const ex = exercises.find(e => e._id === set.exerciseId);
         if (!ex) return;
 
-        // Add 1.0 points to Primary
-        const primary = ex.primary_muscle;
-        if (primary) {
-            if (!volumeMap[primary]) volumeMap[primary] = 0;
-            volumeMap[primary] += 1;
+        for (const [muscle, amount] of muscleCredits(ex.primary_muscle, ex.secondary_muscles)) {
+            volumeMap[muscle] = (volumeMap[muscle] || 0) + amount;
         }
-
-        // Add 0.5 points to all Secondaries
-        const secondaries = ex.secondary_muscles || [];
-        secondaries.forEach(secondary => {
-            if (!volumeMap[secondary]) volumeMap[secondary] = 0;
-            volumeMap[secondary] += 0.5;
-        });
     });
 
     // Compute percentages and goals

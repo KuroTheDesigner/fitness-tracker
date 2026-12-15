@@ -1,9 +1,11 @@
+import { checkOwner, checkProgram, checkWorkout, checkEntry, visibleExercises } from "./access";
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 
 export const getProgram = query({
     args: { userId: v.id("users") },
     handler: async (ctx, args) => {
+        await checkOwner(ctx, args.userId);
         return await ctx.db
             .query("programs")
             .withIndex("by_userId", (q) => q.eq("userId", args.userId))
@@ -15,6 +17,7 @@ export const getProgram = query({
 export const getWorkoutSchedule = query({
     args: { programId: v.id("programs") },
     handler: async (ctx, args) => {
+        await checkProgram(ctx, args.programId);
         return await ctx.db
             .query("workouts")
             .withIndex("by_programId", (q) => q.eq("programId", args.programId))
@@ -65,6 +68,8 @@ const DEFAULT_EXERCISES = [
 export const getWorkoutScheduleWithStatus = query({
     args: { programId: v.id("programs"), userId: v.id("users") },
     handler: async (ctx, args) => {
+        await checkOwner(ctx, args.userId);
+        await checkProgram(ctx, args.programId);
         const workouts = await ctx.db
             .query("workouts")
             .withIndex("by_programId", (q) => q.eq("programId", args.programId))
@@ -103,6 +108,7 @@ export const getWorkoutScheduleWithStatus = query({
 export const getWorkoutWithExercises = query({
     args: { workoutId: v.id("workouts") },
     handler: async (ctx, args) => {
+        await checkWorkout(ctx, args.workoutId);
         const workout = await ctx.db.get(args.workoutId);
         if (!workout) return null;
 
@@ -125,6 +131,7 @@ export const getWorkoutWithExercises = query({
 export const getExerciseHistory = query({
     args: { userId: v.id("users"), exerciseId: v.id("exercises") },
     handler: async (ctx, args) => {
+        await checkOwner(ctx, args.userId);
         return await ctx.db
             .query("setHistory")
             .withIndex("by_userId", (q) => q.eq("userId", args.userId))
@@ -140,8 +147,9 @@ export const removeWorkoutExercise = mutation({
         workoutExerciseId: v.id("workoutExercises"),
     },
     handler: async (ctx, args) => {
+        await checkWorkout(ctx, args.workoutId);
         const workout = await ctx.db.get(args.workoutId);
-        if (!workout) return { success: false };
+        if (!workout?.exercises.includes(args.workoutExerciseId)) return { success: false };
 
         const nextExercises = workout.exercises.filter((id) => id !== args.workoutExerciseId);
         await ctx.db.patch(args.workoutId, { exercises: nextExercises });
@@ -158,11 +166,12 @@ export const createSuperset = mutation({
         workoutExerciseIds: v.array(v.id("workoutExercises")),
     },
     handler: async (ctx, args) => {
+        await checkWorkout(ctx, args.workoutId);
         const workout = await ctx.db.get(args.workoutId);
         if (!workout) return { success: false };
 
         const allIds = Array.from(new Set([args.baseWorkoutExerciseId, ...args.workoutExerciseIds]));
-        if (allIds.length < 2) return { success: false };
+        if (allIds.length < 2 || allIds.some(id => !workout.exercises.includes(id))) return { success: false };
 
         const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
         const existingGroups = new Set<string>();
@@ -190,6 +199,7 @@ export const addExerciseToWorkout = mutation({
         exerciseId: v.id("exercises"),
     },
     handler: async (ctx, args) => {
+        await checkWorkout(ctx, args.workoutId);
         const workout = await ctx.db.get(args.workoutId);
         if (!workout) throw new Error("Workout not found");
 
@@ -214,6 +224,7 @@ export const addExerciseToWorkout = mutation({
 export const removeExerciseFromSuperset = mutation({
     args: { workoutExerciseId: v.id("workoutExercises") },
     handler: async (ctx, args) => {
+        await checkEntry(ctx, args.workoutExerciseId);
         const workoutExercise = await ctx.db.get(args.workoutExerciseId);
         if (!workoutExercise) throw new Error("Workout exercise not found");
 
@@ -235,6 +246,7 @@ export const incrementTargetSets = mutation({
             return { success: false, atLimit: false, targetSets: 0 };
         }
 
+        await checkEntry(ctx, workoutExerciseId);
         const workoutExercise = await ctx.db.get(workoutExerciseId as any);
         if (!workoutExercise) {
             return { success: false, atLimit: false, targetSets: 0 };
@@ -280,6 +292,7 @@ export const bootstrapOnboardingProgram = mutation({
         preferredWorkoutDays: v.array(v.string()),
     },
     handler: async (ctx, args) => {
+        await checkOwner(ctx, args.userId);
         const user = await ctx.db.get(args.userId);
 
         if (!user) throw new Error("User not found");
@@ -327,7 +340,7 @@ export const bootstrapOnboardingProgram = mutation({
             await ctx.db.delete(workout._id);
         }
 
-        const exerciseLibrary = await ctx.db.query("exercises").collect();
+        const exerciseLibrary = await visibleExercises(ctx);
         const byName = new Map(exerciseLibrary.map((exercise) => [exercise.name.toLowerCase(), exercise._id]));
 
         const defaultExerciseIds = [];

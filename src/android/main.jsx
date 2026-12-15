@@ -1,0 +1,315 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { App } from '@capacitor/app'
+import { CloudCheck, CloudOff, Dumbbell, RefreshCw } from 'lucide-react'
+import '@fontsource/bebas-neue/latin-400.css'
+import '@fontsource-variable/outfit'
+import '@/index.css'
+import './phone.css'
+import { Button } from '@/components/ui/Button'
+import BottomNav from '@/components/layout/BottomNav'
+import { cached, config, disconnect, enqueue, pair, pairingCode, refresh } from './sync'
+import { catalog, finishSession, historyWithPending, schedule, startSession } from './model'
+import { Overview, Week, Progress, Details, Nutrition, Account } from './Screens'
+import Training from './Training'
+
+const tabs = ['nutrition', 'dashboard', 'workout', 'progress', 'account']
+
+function LinkPhone({ connect, offline }) {
+  const [code, setCode] = useState('')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    pairingCode().then(setCode)
+  }, [])
+  async function link() {
+    setBusy(true)
+    try {
+      if (await pair()) await connect()
+      else setMessage('Waiting for approval. Check the code and try again.')
+    } catch {
+      setMessage('Could not connect. Check your internet and try again.')
+    } finally {
+      setBusy(false)
+      setCode(await pairingCode())
+    }
+  }
+  return (
+    <section className="flex flex-col justify-center min-h-screen gap-5 p-6">
+      <Dumbbell size={42} className="text-primary" />
+      <div>
+        <small>Vigor {config.debug && '· Dev'}</small>
+        <h1>Link this phone</h1>
+      </div>
+      <p>
+        Approve this code in your private Convex project to connect your workout history. You only need
+        internet for setup and syncing.
+      </p>
+      <div className="panel">
+        <small>Device code</small>
+        <div className="mt-2 font-mono text-sm text-white">{code.match(/.{4}/g)?.join(' ')}</div>
+      </div>
+      <Button disabled={!code || busy} onClick={link}>
+        {busy ? 'Connecting…' : 'Connect account'}
+      </Button>
+      <p role="status">{message || (offline && 'Connect to the internet to finish setup.')}</p>
+    </section>
+  )
+}
+
+function Tracker() {
+  const [snapshot, setSnapshot] = useState(cached)
+  const [state, setState] = useState('Checking')
+  const [error, setError] = useState('')
+  const [tab, setTab] = useState('dashboard')
+  const [detail, setDetail] = useState(null)
+  const [training, setTraining] = useState(false)
+  const [dialog, setDialog] = useState(null)
+  const [today, setToday] = useState(new Date())
+  const [personal, setPersonal] = useState(() =>
+    snapshot ? JSON.parse(localStorage.getItem('vigor.' + snapshot.userId)) : null,
+  )
+  const current = useRef(personal)
+  const checking = useRef(false)
+  const touch = useRef()
+  const save = useCallback((patch) => {
+    const next = { ...current.current, ...patch }
+    try {
+      localStorage.setItem('vigor.' + next.userId, JSON.stringify(next))
+    } catch {
+      setError('Phone storage full. Free space to keep logging.')
+      return false
+    }
+    current.current = next
+    setPersonal(next)
+    return true
+  }, [])
+
+  const load = useCallback(
+    (data) => {
+      if (!data) {
+        current.current = null
+        setPersonal(null)
+        setSnapshot(null)
+        setTraining(false)
+        setDialog(null)
+        setDetail(null)
+        setTab('dashboard')
+        return
+      }
+      if (current.current?.userId !== data.userId) {
+        current.current = JSON.parse(localStorage.getItem('vigor.' + data.userId)) || {
+          userId: data.userId,
+          plans: {},
+          active: {},
+          pending: [],
+          meals: [],
+          rest: 90,
+        }
+      }
+      // Import the weekly plan once. Uploading a new day also creates a cloud
+      // workout, which must never renumber the other routines on this phone.
+      if (!current.current.week) {
+        const week = schedule(data, current.current)
+        current.current.week = week.map(({ day, name, active }) => ({ day, name, active }))
+        current.current.plans = Object.fromEntries(week.map((p) => [p.day, p.items]))
+      }
+      const pending = current.current.pending.filter(
+        (p) => !data.history.some((s) => s.id === p.clientId),
+      )
+      if (!save({ pending })) setPersonal(current.current)
+      setSnapshot(data)
+    },
+    [save],
+  )
+
+  const check = useCallback(
+    async (submit = true) => {
+      if (checking.current) return
+      checking.current = true
+      if (submit) setState(navigator.onLine ? 'Checking' : 'Offline')
+      try {
+        if (submit) for (const session of current.current?.pending || []) await enqueue(session)
+        const data = await refresh()
+        load(data)
+        setState('Synced')
+      } catch (e) {
+        setState('Offline')
+        if (e.name === 'QuotaExceededError') setError('Storage full. Free space to update your history.')
+      } finally {
+        checking.current = false
+      }
+    },
+    [load],
+  )
+
+  useEffect(() => {
+    load(cached())
+    const resume = () => {
+      setToday(new Date())
+      check()
+    }
+    resume()
+    let ticks = 0
+    const interval = setInterval(() => {
+      if (document.hidden) return
+      setToday(new Date())
+      if (navigator.onLine && (current.current?.pending.length || ++ticks % 10 === 0)) check(false)
+    }, 6000)
+    const offline = () => setState('Offline')
+    const show = () => {
+      if (!document.hidden) resume()
+    }
+    document.addEventListener('visibilitychange', show)
+    window.addEventListener('online', resume)
+    window.addEventListener('offline', offline)
+    return () => {
+      clearInterval(interval)
+      document.removeEventListener('visibilitychange', show)
+      window.removeEventListener('online', resume)
+      window.removeEventListener('offline', offline)
+    }
+  }, [load, check])
+
+  useEffect(() => {
+    const listener = App.addListener('backButton', () => {
+      if (dialog) setDialog(null)
+      else if (detail) setDetail(null)
+      else if (training) setTraining(false)
+      else if (tab !== 'dashboard') setTab('dashboard')
+      else App.minimizeApp()
+    })
+    return () => {
+      listener.then((l) => l.remove())
+    }
+  }, [dialog, detail, training, tab])
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [tab, detail, training])
+
+  if (snapshot && !personal) return <section className="p-6">Opening workouts…</section>
+  if (!snapshot) return <LinkPhone offline={state === 'Offline'} connect={() => check()} />
+  const plans = schedule(snapshot, personal)
+  const history = historyWithPending(snapshot, personal.pending)
+  const library = catalog(snapshot, personal)
+  const { draft, pending } = personal
+  const start = (plan) => {
+    if (!draft && !save({ draft: startSession(plan) })) return
+    setTraining(true)
+  }
+  const finish = async () => {
+    const session = finishSession(draft, snapshot.userId)
+    const items = draft.items.map(({ sets, ...e }) => ({ ...e, count: sets.length }))
+    const next = [...pending, session]
+    // One durable local write swaps the live draft for the finished session.
+    if (!save({ draft: null, pending: next, plans: { ...personal.plans, [draft.day]: items } })) return
+    setTraining(false)
+    setDialog(null)
+    setDetail(session.clientId)
+    try {
+      await enqueue(session)
+      setTimeout(() => check(false), 1800)
+    } catch {
+      setError('Saved on this phone. Tap sync to retry the upload.')
+    }
+  }
+  const logout = async () => {
+    try {
+      await disconnect()
+      load(null)
+    } catch {
+      setError('Connect to the internet to unlink this phone.')
+    }
+  }
+  const props = {
+    plans,
+    history,
+    library,
+    today,
+    personal,
+    save,
+    start,
+    setTab,
+    setDetail,
+    dialog,
+    setDialog,
+  }
+  const pages = {
+    workout: <Week {...props} />,
+    dashboard: <Overview {...props} />,
+    progress: <Progress {...props} />,
+    nutrition: <Nutrition {...props} />,
+    account: <Account {...props} name={snapshot.name} logout={logout} check={check} />,
+  }
+  const status = pending.length ? pending.length + ' pending' : state
+  const view = history.find((s) => s.id === detail)
+  return (
+    <main
+      className="px-4 pt-4 pb-32"
+      onTouchStart={(e) => {
+        touch.current = e.touches[0]
+      }}
+      onTouchEnd={(e) => {
+        if (
+          training ||
+          dialog ||
+          detail ||
+          !touch.current ||
+          e.target.closest('input,select,[data-day],[data-drag]')
+        )
+          return
+        const dx = e.changedTouches[0].clientX - touch.current.clientX
+        const dy = e.changedTouches[0].clientY - touch.current.clientY
+        if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2)
+          setTab(tabs[tabs.indexOf(tab) + (dx > 0 ? -1 : 1)] || tab)
+      }}
+    >
+      {!training && (
+        <header className="flex items-center justify-between mb-4">
+          <b className="flex items-center gap-2 tracking-[.16em] text-sm">
+            <Dumbbell size={21} className="text-primary" />
+            VIGOR{config.debug && ' DEV'}
+          </b>
+          <button className="status" onClick={() => check()}>
+            {state === 'Offline' ? (
+              <CloudOff />
+            ) : pending.length || state === 'Checking' ? (
+              <RefreshCw />
+            ) : (
+              <CloudCheck />
+            )}
+            {status}
+          </button>
+        </header>
+      )}
+      {error && (
+        <button
+          className="fixed z-[2000] top-4 inset-x-4 bg-red-950 rounded-xl p-4"
+          onClick={() => setError('')}
+        >
+          {error} ×
+        </button>
+      )}
+      {training && draft ? (
+        <Training
+          {...props}
+          legacy={snapshot.legacy}
+          finish={finish}
+          close={() => {
+            setDialog(null)
+            setTraining(false)
+          }}
+        />
+      ) : view ? (
+        <Details dialog={dialog} setDialog={setDialog} session={view} close={() => setDetail(null)} />
+      ) : (
+        <>
+          {pages[tab]}
+          {!dialog && <BottomNav activeTab={tab} onTabChange={setTab} />}
+        </>
+      )}
+    </main>
+  )
+}
+
+createRoot(document.getElementById('root')).render(<Tracker />)

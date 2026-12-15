@@ -1,5 +1,51 @@
 ## Product Requirements Document (Audit-Based)
 
+### Android 1.2.1
+
+The four remaining arrows opened their pickers on the Tecno in Vigor Dev. Selecting Triceps pushdown updated Best Set to 200 kg. The workout timer displayed 3:00 and was restored to 1:30. Both muscle selectors displayed Hamstrings without clipping. The exercise filter returned matching exercises. No custom exercise or workout was saved. See best-selected.png, rest-selected.png, filter-selected.png and custom-selected.png in the evidence folder below.
+
+All six dropdowns use a shared arrow inset of 11 CSS pixels with 36 pixels reserved for the indicator. Checked Account and Trends on the TECNO KL5 and opened the week picker by tapping the arrow. Screenshots are under `audit_artifacts/android-1.2.1/`.
+
+### Personal Android 1.2 · 15 December 2026
+
+- The final [device test](android_e2e.py) passed in a single uninterrupted run on Vigor Dev 1.2 on the TECNO KL5. Zero reps were rejected, a rated set survived restart, an edited set synced once, the read-only log matched, and weekly totals and week navigation passed. The device test adds a workout to the dev account. Run it only with no draft and no concurrent writers.
+- A separate temporary 1.1 test package linked to the same dev profile on the phone. Without Android internet permission, it saved a 10 kg × 7 set, showed one pending session and recovered the pending entry after force-stop. Restoring permission by in-place update allowed Android to retry automatically. On the independent Dev 1.2 install the totals rose from five workouts, seven sets and 1,175 kg to six workouts, eight sets and 1,245 kg. The test package was unlinked and removed. The phone's radios stayed on.
+- The new icon motion was recorded on the Tecno in Dev 1.2. All five icons changed on selection and labels stayed fixed. Reduced motion was checked in the isolated browser. All four BlueStacks instances lacked Android WebView, so none was used as proof of native behavior.
+- The signed 1.2 release opened with existing history and no test writes. Checked all five tabs and left Progress visible. Both installed packages matched the built APK files. See `audit_artifacts/android-e2e-5cfd/installed.json`. No uncaught JavaScript or fatal Android exceptions matched the final process logs.
+- [Motion recording and PR](https://github.com/KuroTheDesigner/fitness-tracker/pull/3) and [workout recording and PR](https://github.com/KuroTheDesigner/fitness-tracker/pull/4) are on GitHub. Both PR checks passed. Automatic Copilot review was unavailable. The separate web test for ActiveWorkoutPage failed on the preexisting main revision as well.
+
+### Personal Android 1.1 · 15 December 2026
+
+Vigor and Vigor Dev were updated in place on the TECNO KL5. The evidence below comes from the installed Android WebView, the browser engine inside each app. Checks that change workout data used the isolated dev account. Screenshots and APKs are local in `audit_artifacts/android-20261215-v1.1/`.
+
+| Area | Observed on the Tecno | Evidence |
+|---|---|---|
+| Weekly muscle map | Front and back respond to taps. Push-ups credited one chest set and half a triceps set. Changing the dev chest target from six to one turned the chest green and raised volume from 4% to 10%. The target survived a restart. After another workout the map showed 6 of 13 groups and 15% volume. | `chest.png`, `secondary.png`, `map-restarted.png`, `dev-discard-final.png` |
+| Schedule | Swiping activated a rest day. Dragging moved Workout C to Thursday, then back. Holding a day opened schedule editing. A future preview showed blank values. A sideways gesture away from a day changed tabs. | `swipe-day.png`, `drag-day.png`, `longpress.png`, `blank-preview.png`, `dev-swipe-final.png` |
+| Session editing | Dragged an exercise into a pair and back out. Selected two companions from the menu. Swiping to delete requested confirmation. Checked exercise instructions, history, swap suggestions, duplicate prevention and search by muscle. | `drag-pair.png`, `drag-out.png`, `pair-three.png`, `delete-confirm.png`, `form.png`, `swap.png`, `dev-duplicate.png`, `search-final.png` |
+| Logging and recovery | Reopened the three-exercise draft after an update. Logged 15 × 12, 20 × 10 and 30 × 14 with different effort ratings. Removing an effort reduced the count. At 3/3 the completion state changed. The 800 kg session appeared in cloud history after restart and the week totaled 925 kg. Summary shares add to 100%. | `resume-triple.png`, `edit-set.png`, `complete-three.png`, `three-pending.png`, `dev-summary-final.png`, `dev-replay-final.png`, `dev-final.png` |
+| Repeat workout | Prior effort, values and rep trend appeared in the next session. A record kept its superset label. Discarding the draft retained three completed workouts. | `repeat-final.png`, `dev-trophy-final.png`, `dev-clean.png` |
+| Trends and profile | Checked load, workouts and best sets, switching from four to eight weeks and selecting a zero-workout week. Selected a test picture through the phone file picker for avatar and banner, removed both and deleted the temporary file. | `trends.png`, `trend-best.png`, `trend-selected.png`, `profile-banner.png`, `profile-reset.png` |
+| Daily app | Cold launch retained the linked profile and three March summaries. The local schedule showed Workout A through G. Inspected all five tabs, empty chart and chest target without entering a workout. Both installed SHA-256 hashes matched the saved APKs. | `release-dashboard.png`, `release-history.png`, `release-schedule.png`, `release-chest.png`, `release-trends.png`, `release-final.png`, `installed.json` |
+
+Coverage is the share of the 13 mapped groups with credited sets. Workout history cannot measure the owner's physical muscle mass. Unmapped categories can show in the detailed list and do not affect the map percentage. Weekly volume averages each mapped group's share of its own target, capped at 100% per group. The default is six sets.
+
+The live mobile-data interruption and background retry were checked on 1.0 below. Version 1.1 was checked for draft recovery, online upload, repeat sync and persistence. The live interruption was not repeated, and the daily account was not unlinked or used for test writes. This is a record of the checks performed across the 1.1 builds, not exhaustive test coverage.
+
+### Personal Android 1.0 · 15 December 2026
+
+These checks cover the first Android build. The longer web audit below preserves earlier work and ideas beyond the personal release.
+
+| Workflow | TECNO KL5 result |
+|---|---|
+| Install and startup | Vigor and Vigor Dev installed side by side. Both retained data through in-place updates. The release loaded the six-day plan and three existing summaries after a cold start. |
+| Logging | Verified a weighted set of 12.5 kg × 10 and a bodyweight set of 15 reps. Effort, added set, superset and rest timer survived draft recovery. The edited routine stayed on its assigned day after sync. |
+| Offline history | Turned mobile data off with Wi-Fi already off. Saved, force-stopped and relaunched offline. One pending workout remained. Restored mobile data and observed the linked workout and set in Convex while the app was in the background. |
+| Sync and progress | The dev database held exactly two workouts with one linked set each after reconnect and repeat sync. The app showed 125 kg lifted, muscle volume and the matching history. |
+| Navigation and appearance | Verified the final black and green theme, Android Back, workout preview, schedule swipe, account screen and meal entry. |
+
+Device evidence is local under `audit_artifacts/android-20261215/`. See `offline-saved.png`, `offline-restart.png`, `dev-synced.png`, `dev-resumed-final.png`, `dev-week-after-sync.png`, `dev-history-final.png`, `release-history-final.png`, `release-final.png` and `installed.json`. These checks cover the personal workflows above. The older web audit and the full backlog were not rerun.
+
 | Task | task description | Status |
 |---|---|---|
 | Auth: Google sign-in flow | Shoo + Google sign-in UI and callback flow are wired and reachable from app entry. | Complete (tested) |
@@ -87,6 +133,7 @@
 | Global error handling + toasts | Add error boundaries and user-facing success/error toasts for key actions. | yet to start |
 | PR celebration animation | Add confetti/celebration animation when a new PR is achieved. | yet to start |
 | Unit tests for hooks/components | Add focused unit tests for core hooks and reusable UI/workout components. | yet to start |
+| Deployment: Convex env config | Ensure `VITE_CONVEX_URL` is available in Vercel builds to prevent client boot failures. | Complete (build verified) |
 
 ## Planning Addendum — 2026-02-26 (Sample-Screen-Aligned Scope)
 

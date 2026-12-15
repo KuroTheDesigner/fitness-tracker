@@ -1,145 +1,243 @@
-import React, { useState, useMemo } from 'react';
-import Model from 'react-body-highlighter';
-import { Card } from '@/components/ui/Card';
-import { aggregateMuscleVolumes, getVolumeColorMatrix } from '../../utils/volumeMath';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/Button';
+import { useState } from 'react'
+import { format } from 'date-fns'
+import Model from 'react-body-highlighter'
+import { ChevronRight, Minus, Plus } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { muscleCredits } from '@/utils/volumeMath'
 
-// Utility to safely map our backend taxonomy mapping to body-highlighter's rigid SVG id strings
-const mapTaxonomyToModelString = (muscleName) => {
-    if (!muscleName) return '';
-    const name = muscleName.toLowerCase();
+const regions = {
+  Chest: ['chest'],
+  Back: ['upper-back', 'trapezius', 'lower-back'],
+  Shoulders: ['front-deltoids', 'back-deltoids'],
+  Biceps: ['biceps'],
+  Triceps: ['triceps'],
+  Forearms: ['forearm'],
+  Abs: ['abs', 'obliques'],
+  Glutes: ['gluteal'],
+  Quads: ['quadriceps'],
+  Hamstrings: ['hamstring'],
+  Calves: ['calves', 'left-soleus', 'right-soleus'],
+  Adductors: ['adductor'],
+  Abductors: ['abductors'],
+}
+const names = Object.keys(regions)
+const colors = ['#763337', '#ff5656', '#ed791f', '#ffd54b', '#39bb73', '#00ff66']
+function band(volume, target) {
+  if (!volume) return 1
+  if (volume > target) return 6
+  if (volume === target) return 5
+  return volume * 3 >= target * 2 ? 4 : volume * 3 >= target ? 3 : 2
+}
 
-    // Exact mapping matches the react-body-highlighter default shapes
-    const MapDict = {
-        'chest': 'chest',
-        'triceps': 'triceps',
-        'biceps': 'biceps',
-        'shoulders': 'front-deltoids',
-        'back': 'upper-back',
-        'lats': 'latissimus',
-        'abs': 'abs',
-        'quads': 'quadriceps',
-        'hamstrings': 'hamstrings',
-        'calves': 'calves',
-        'glutes': 'gluteal',
-        'forearms': 'forearm',
-        'lower back': 'lower-back',
-        'neck': 'neck'
-    };
+export function breakdown(sessions) {
+  const result = new Map()
+  for (const session of sessions) {
+    for (const set of session.sets) {
+      for (const [muscle, credit] of muscleCredits(set.muscle, set.secondary)) {
+        if (!result.has(muscle)) result.set(muscle, { volume: 0, sources: new Map() })
+        const group = result.get(muscle)
+        const key = session.id + '-' + set.name
+        const source = group.sources.get(key) || {
+          name: set.name,
+          session: session.name,
+          date: session.completedAt,
+          credit,
+          sets: 0,
+        }
+        source.sets++
+        group.sources.set(key, source)
+        group.volume += credit
+      }
+    }
+  }
+  return result
+}
 
-    return MapDict[name] || '';
-};
-
-export default function VolumeTracker({ recentSetsWithExercises }) {
-    const [isBackView, setIsBackView] = useState(false);
-    const [selectedMuscle, setSelectedMuscle] = useState(null);
-    const [customTargets, setCustomTargets] = useState({});
-
-    // 1. Convert nested arrays to the math engine signature
-    const MathSignatureSets = useMemo(() => {
-        if (!recentSetsWithExercises) return { sets: [], exercises: [] };
-
-        const sets = [];
-        const exercisesMap = new Map();
-
-        recentSetsWithExercises.forEach(payload => {
-            sets.push({ exerciseId: payload.exerciseId });
-            if (payload.exercise && !exercisesMap.has(payload.exercise._id)) {
-                exercisesMap.set(payload.exercise._id, payload.exercise);
-            }
-        });
-
-        return { sets, exercises: Array.from(exercisesMap.values()) };
-    }, [recentSetsWithExercises]);
-
-    // 2. Perform exact Multi-Volume Math Engine mapping
-    const volumeData = useMemo(() => {
-        return aggregateMuscleVolumes(MathSignatureSets.sets, MathSignatureSets.exercises, customTargets);
-    }, [MathSignatureSets, customTargets]);
-
-    // 3. Translate Volume Math payloads directly into react-body-highlighter data props
-    const modelData = useMemo(() => {
-        const bodyData = [];
-
-        Object.entries(volumeData).forEach(([muscleName, data]) => {
-            const mappedName = mapTaxonomyToModelString(muscleName);
-            if (mappedName) {
-                // If the percentage is full, keep it strictly under 100 or scale it
-                bodyData.push({
-                    name: mappedName,
-                    intensity: data.percentage, // Body Highlighter expects intensity. Usually undefined or number. We'll use custom colors via frequency, but the library only supports default gradient scales unless forced.
-                });
-            }
-        });
-
-        return bodyData;
-    }, [volumeData]);
-
-    const handleTargetUpdate = (muscle, value) => {
-        const parsed = parseInt(value) || 6;
-        setCustomTargets(prev => ({ ...prev, [muscle]: parsed }));
-    };
-
-    return (
-        <div className="w-full flex justify-center py-6 px-4">
-            <Card className="bg-secondary p-4 w-full flex flex-col items-center">
-                <div className="flex w-full justify-between items-center mb-6">
-                    <h3 className="text-sm font-black uppercase text-primary tracking-widest">3D Muscle Model</h3>
-                    <Button
-                        variant="ghost"
-                        className="text-xs uppercase"
-                        onClick={() => setIsBackView(!isBackView)}
-                    >
-                        FLIP VIEW TO {isBackView ? 'FRONT' : 'BACK'}
-                    </Button>
-                </div>
-
-                <div className="relative w-full max-w-[200px] aspect-square flex items-center justify-center">
-                    <Model
-                        data={modelData}
-                        style={{ height: '300px', width: '200px', padding: '1rem' }}
-                        onClick={(exerciseData) => {
-                            if (exerciseData.muscle) {
-                                // Find original taxonomy name based on reverse lookup or just fallback
-                                const originalName = Object.keys(volumeData).find(
-                                    k => mapTaxonomyToModelString(k) === exerciseData.muscle
-                                ) || exerciseData.muscle;
-                                setSelectedMuscle(originalName);
-                            }
-                        }}
-                        type={isBackView ? 'posterior' : 'anterior'}
-                        highlightedColors={['#252528', '#FF3333', '#FF8C00', '#FFD700', '#A3FF00', '#00FF66']}
-                    />
-                </div>
-
-                {/* Edit Modal */}
-                {selectedMuscle && (
-                    <Dialog open={!!selectedMuscle} onOpenChange={() => setSelectedMuscle(null)}>
-                        <DialogContent className="max-w-xs bg-secondary border-muted">
-                            <DialogHeader>
-                                <DialogTitle className="text-xl font-display uppercase text-primary">Target: {selectedMuscle}</DialogTitle>
-                            </DialogHeader>
-                            <div className="p-4 flex flex-col items-center gap-4">
-                                <div className="text-center">
-                                    <p className="font-bold text-muted-foreground uppercase text-xs">Current Weekly Target</p>
-                                    <h4 className="font-display text-4xl">{customTargets[selectedMuscle] || 6} Sets</h4>
-                                </div>
-                                <div className="w-full flex items-center justify-center gap-2">
-                                    <Input
-                                        type="number"
-                                        className="h-12 w-24 text-center font-display text-lg px-2"
-                                        placeholder="Goal"
-                                        defaultValue={customTargets[selectedMuscle] || 6}
-                                        onBlur={(e) => handleTargetUpdate(selectedMuscle, e.target.value)}
-                                    />
-                                </div>
-                            </div>
-                        </DialogContent>
-                    </Dialog>
-                )}
-            </Card>
+function Target({ muscle, save, close }) {
+  const [value, setValue] = useState(muscle.target)
+  const target = Number(value)
+  const valid = Number.isInteger(target) && target >= 1 && target <= 100
+  const remaining = Math.max(0, muscle.volume - muscle.target)
+  return (
+    <>
+      <div className="row">
+        <h3>
+          {muscle.volume} / {muscle.target} sets
+        </h3>
+        <p>
+          {remaining
+            ? remaining + ' over target'
+            : muscle.volume === muscle.target
+              ? 'Target met'
+              : muscle.target - muscle.volume + ' remaining'}
+        </p>
+      </div>
+      <div className="track">
+        <div style={{ width: muscle.percent + '%', background: muscle.color }} />
+      </div>
+      <div className="row">
+        <b>Weekly target</b>
+        <button
+          className="icon"
+          disabled={target <= 1}
+          aria-label="Decrease target"
+          onClick={() => setValue(target - 1)}
+        >
+          <Minus size={17} />
+        </button>
+        <input
+          aria-label="Weekly set target"
+          className="w-16 text-center"
+          inputMode="numeric"
+          value={value}
+          onChange={(e) => setValue(e.target.value.replace(/\D/g, '').slice(0, 3))}
+        />
+        <button
+          className="icon"
+          disabled={target >= 100}
+          aria-label="Increase target"
+          onClick={() => setValue(target + 1)}
+        >
+          <Plus size={17} />
+        </button>
+      </div>
+      <Button
+        className="w-full"
+        disabled={!valid}
+        onClick={() => {
+          if (save(target)) close()
+        }}
+      >
+        Save target
+      </Button>
+      <h3 className="pt-2">Contributions</h3>
+      {!muscle.sources.size && <p>No sets for this muscle this week.</p>}
+      {[...muscle.sources].map(([key, s]) => (
+        <div className="row border-t pt-3" key={key}>
+          <div>
+            <b>{s.name}</b>
+            <p>
+              {s.session} · {format(s.date, 'd MMM, HH:mm')}
+            </p>
+            <p>
+              {s.credit === 1 ? 'Primary' : 'Secondary'} · {s.sets} × {s.credit}
+            </p>
+          </div>
+          <b className="text-primary">+{s.credit * s.sets}</b>
         </div>
-    );
+      ))}
+    </>
+  )
+}
+
+export default function VolumeTracker({ sessions, targets = {}, save, dialog, setDialog, Sheet }) {
+  const totals = breakdown(sessions)
+  const groups = [...new Set([...names, ...totals.keys()])].map((name) => {
+    const { volume, sources } = totals.get(name) || { volume: 0, sources: new Map() }
+    const target = targets[name] || 6
+    const frequency = band(volume, target)
+    return {
+      name,
+      muscles: regions[name],
+      volume,
+      target,
+      sources,
+      frequency,
+      color: colors[frequency - 1],
+      percent: Math.min(100, (100 * volume) / target),
+    }
+  })
+  const data = groups.filter((g) => g.muscles)
+  const coverage = data.filter((g) => g.volume).length
+  const progress = data.reduce((n, g) => n + g.percent, 0) / data.length
+  const selected = groups.find((g) => g.name === dialog?.muscle)
+  const pick = (name) => setDialog({ muscle: name })
+  const close = () => setDialog(null)
+  return (
+    <>
+      <section className="panel muscle-map">
+        <div className="row">
+          <div>
+            <small>Weekly volume</small>
+            <h2>{Math.floor(progress)}%</h2>
+          </div>
+          <div className="text-right">
+            <b>{Math.round((coverage / data.length) * 100)}% coverage</b>
+            <p>
+              {coverage} of {data.length} groups
+            </p>
+            <p>
+              {sessions.length} workout{sessions.length === 1 ? '' : 's'}
+            </p>
+          </div>
+        </div>
+        <div className="track">
+          <div style={{ width: progress + '%' }} />
+        </div>
+        <div className="flex my-3">
+          {['anterior', 'posterior'].map((type, i) => (
+            <div key={type} className="w-1/2 text-center">
+              <Model
+                type={type}
+                bodyColor="#495552"
+                highlightedColors={colors}
+                data={data}
+                onClick={({ muscle }) => {
+                  const group = data.find((g) => g.muscles.includes(muscle))
+                  if (group) pick(group.name)
+                }}
+              />
+              <small>{i ? 'Back' : 'Front'}</small>
+            </div>
+          ))}
+        </div>
+        <div className="flex gap-1">
+          {colors.map((c) => (
+            <span key={c} className="flex-1 h-1.5 rounded-full" style={{ background: c }} />
+          ))}
+        </div>
+        <div className="row mt-1 text-xs text-zinc-400">
+          <span>0 sets</span>
+          <span>Building</span>
+          <span>Goal</span>
+          <span>Over</span>
+        </div>
+      </section>
+      <p className="my-3">
+        Tap a muscle to see its sets or edit its target. Secondary muscles earn half a set.
+      </p>
+      {selected && (
+        <Sheet title={selected.name} close={close}>
+          <Target
+            muscle={selected}
+            close={close}
+            save={(target) => save({ targets: { ...targets, [selected.name]: target } })}
+          />
+        </Sheet>
+      )}
+      <details className="panel mb-4">
+        <summary>All muscle targets</summary>
+        {groups
+          .sort((a, b) => b.percent - a.percent)
+          .map((g) => (
+            <button className="w-full py-3 border-b" onClick={() => pick(g.name)} key={g.name}>
+              <div className="row">
+                <b>{g.name}</b>
+                <span className="ml-auto">
+                  {g.volume} / {g.target} sets
+                </span>
+                <ChevronRight size={16} />
+              </div>
+              <div className="track">
+                <div style={{ width: g.percent + '%', background: g.color }} />
+              </div>
+            </button>
+          ))}
+        <p className="mt-3">
+          Coverage counts the muscle groups trained. Weekly volume averages progress toward each mapped
+          muscle’s goal. Extra sets cannot replace a missed goal.
+        </p>
+      </details>
+    </>
+  )
 }

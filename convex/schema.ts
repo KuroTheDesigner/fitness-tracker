@@ -30,6 +30,12 @@ export default defineSchema({
     }).index("by_shooSubject", ["shooSubject"])
         .index("by_usernameNormalized", ["usernameNormalized"]),
 
+    phoneLinks: defineTable({
+        userId: v.id("users"),
+        challenge: v.string(),
+        expiresAt: v.number(),
+    }).index("by_challenge", ["challenge"]),
+
     credentialAuthSessions: defineTable({
         userId: v.id("users"),
         tokenHash: v.string(),
@@ -56,6 +62,9 @@ export default defineSchema({
 
     exercises: defineTable({
         name: v.string(),
+        primary_muscle: v.optional(v.string()),
+        secondary_muscles: v.optional(v.array(v.string())),
+        emphasized_focus: v.optional(v.string()),
         muscleGroups: v.array(v.string()),
         equipment: v.optional(v.string()),
         youtubeUrl: v.optional(v.string()),
@@ -77,17 +86,20 @@ export default defineSchema({
     }).index("by_workoutId", ["workoutId"]),
 
     workoutHistory: defineTable({
+        clientId: v.optional(v.string()),
+        title: v.optional(v.string()),
         userId: v.id("users"),
         workoutId: v.id("workouts"),
         completedAt: v.number(),
         duration: v.number(),
         completedSets: v.number(),
         totalSets: v.number(),
-    }).index("by_userId", ["userId"]),
+    }).index("by_userId", ["userId"])
+        .index("by_user_client", ["userId", "clientId"]),
 
     setHistory: defineTable({
         userId: v.id("users"),
-        workoutHistoryId: v.id("workoutHistory"),
+        workoutHistoryId: v.optional(v.id("workoutHistory")),
         workoutExerciseId: v.id("workoutExercises"),
         exerciseId: v.id("exercises"),
         setNumber: v.number(),

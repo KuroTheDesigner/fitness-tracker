@@ -1,5 +1,4 @@
-import { mutation } from "./_generated/server";
-import { v } from "convex/values";
+import { internalMutation as mutation } from "./_generated/server";
 
 export const seedDatabase = mutation({
     args: {},

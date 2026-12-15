@@ -1,3 +1,4 @@
+import { checkOwner } from "./access";
 import { mutation } from "./_generated/server";
 import { v } from "convex/values";
 
@@ -12,6 +13,7 @@ export const logSet = mutation({
         effortLevel: v.optional(v.string()), // 'easy', 'ideal', 'max', 'NORMAL'
     },
     handler: async (ctx, args) => {
+        await checkOwner(ctx, args.userId);
         // 1. Check for Efficacy PR (weight * reps)
         const efficacy = (args.weight || 0) * (args.reps || 0);
 
@@ -67,6 +69,7 @@ export const finishWorkout = mutation({
         totalSets: v.number(),
     },
     handler: async (ctx, args) => {
+        await checkOwner(ctx, args.userId);
         // 1. Log workout completion
         await ctx.db.insert("workoutHistory", {
             userId: args.userId,

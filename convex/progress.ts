@@ -1,9 +1,11 @@
+import { checkOwner } from "./access";
 import { query } from "./_generated/server";
 import { v } from "convex/values";
 
 export const getUserStats = query({
     args: { userId: v.id("users") },
     handler: async (ctx, args) => {
+        await checkOwner(ctx, args.userId);
         const user = await ctx.db.get(args.userId);
         if (!user) return null;
 
@@ -25,6 +27,7 @@ export const getUserStats = query({
 export const getWeeklyActivity = query({
     args: { userId: v.id("users") },
     handler: async (ctx, args) => {
+        await checkOwner(ctx, args.userId);
         const oneWeekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
 
         const history = await ctx.db
@@ -54,6 +57,7 @@ export const getWeeklyActivity = query({
 export const getMuscleBreakdown = query({
     args: { userId: v.id("users") },
     handler: async (ctx, args) => {
+        await checkOwner(ctx, args.userId);
         // Fetch sets from the past 7 days up to 100 sets max
         const oneWeekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
         const recentSets = await ctx.db
@@ -78,6 +82,7 @@ export const getMuscleBreakdown = query({
 export const getRecentPRs = query({
     args: { userId: v.id("users") },
     handler: async (ctx, args) => {
+        await checkOwner(ctx, args.userId);
         const prs = await ctx.db
             .query("personalRecords")
             .withIndex("by_userId_exerciseId")
