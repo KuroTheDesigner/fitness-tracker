@@ -104,7 +104,7 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
                     aria-pressed={secondary.includes(m)}
                     className={
                       'rounded-full border px-3 py-1 text-sm ' +
-                      (secondary.includes(m) ? 'bg-primary text-black' : '')
+                      (secondary.includes(m) ? 'border-primary text-primary' : '')
                     }
                     onClick={() =>
                       setSecondary(

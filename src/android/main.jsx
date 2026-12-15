@@ -7,12 +7,11 @@ import '@fontsource-variable/outfit'
 import '@/index.css'
 import './phone.css'
 import BottomNav from '@/components/layout/BottomNav'
-import { cached, config, enqueue, refresh, saveState, signOut } from './sync'
+import { cached, config, enqueue, onRestSkipped, refresh, rest, saveState, signOut } from './sync'
 import { catalog, finishSession, historyWithPending, schedule, startSession } from './model'
 import { Overview, Week, Progress, Details, Nutrition, Account } from './Screens'
 import Training from './Training'
 import { Locked, SignIn, lockOn } from './SignIn'
-import { alertAt } from './rest'
 
 const tabs = ['nutrition', 'dashboard', 'workout', 'progress', 'account']
 // These settings also live in the account, so a new phone gets them back.
@@ -173,7 +172,18 @@ function Tracker() {
     window.scrollTo(0, 0)
   }, [tab, detail, training])
   const restUntil = personal?.draft?.restUntil
-  useEffect(() => alertAt(restUntil), [restUntil])
+  useEffect(() => {
+    rest(restUntil)
+  }, [restUntil])
+  useEffect(() => {
+    const listener = onRestSkipped(() => {
+      const { draft } = current.current || {}
+      if (draft) save({ draft: { ...draft, restUntil: 0 } })
+    })
+    return () => {
+      listener.then((l) => l.remove())
+    }
+  }, [save])
 
   if (snapshot && !personal) return <section className="p-6">Opening workouts…</section>
   if (!snapshot)

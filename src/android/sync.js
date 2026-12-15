@@ -15,6 +15,10 @@ export const cached = () => JSON.parse(localStorage.getItem(cacheKey))
 // Shows the fingerprint prompt. Rejects when the person cancels it.
 export const unlock = () => native.unlock()
 
+// Counts down in a notification and alerts at the end, even with the app closed.
+export const rest = (until) => native.rest({ until: until || 0 }).catch(() => {})
+export const onRestSkipped = (listener) => native.addListener('restSkipped', listener)
+
 function begin({ token, error }) {
   if (token) localStorage.setItem(sessionKey, token)
   return error

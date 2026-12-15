@@ -1,6 +1,8 @@
 package com.oshiogwe.fitnesstracker;
 
+import android.Manifest;
 import android.content.Context;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import androidx.biometric.BiometricManager.Authenticators;
@@ -14,6 +16,8 @@ import androidx.credentials.exceptions.GetCredentialException;
 import androidx.work.*;
 import com.getcapacitor.*;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import org.json.JSONObject;
@@ -22,7 +26,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 
-@CapacitorPlugin(name = "WorkoutSync")
+@CapacitorPlugin(name = "WorkoutSync", permissions =
+    @Permission(alias = "alerts", strings = { Manifest.permission.POST_NOTIFICATIONS }))
 public class WorkoutSync extends Plugin {
     private static SharedPreferences queue(Context context) {
         return context.getSharedPreferences("workouts", Context.MODE_PRIVATE);
@@ -70,6 +75,29 @@ public class WorkoutSync extends Plugin {
                     call.reject(error.getMessage());
                 }
             });
+    }
+
+    @Override public void load() {
+        RestTimer.skipped = () -> notifyListeners("restSkipped", new JSObject());
+    }
+
+    // Starts the rest countdown, or stops it when the time has passed.
+    @PluginMethod public void rest(PluginCall call) {
+        if (call.getLong("until", 0L) <= System.currentTimeMillis()) {
+            getContext().stopService(new Intent(getContext(), RestTimer.class));
+            call.resolve();
+        } else if (android.os.Build.VERSION.SDK_INT >= 33 && getPermissionState("alerts") != PermissionState.GRANTED) {
+            requestPermissionForAlias("alerts", call, "startRest");
+        } else startRest(call);
+    }
+
+    @PermissionCallback private void startRest(PluginCall call) {
+        try {
+            getContext().startService(new Intent(getContext(), RestTimer.class).putExtra("until", call.getLong("until")));
+            call.resolve();
+        } catch (IllegalStateException left) {
+            call.reject("Open Vigor to start a rest.");
+        }
     }
 
     @PluginMethod public void enqueue(PluginCall call) {
