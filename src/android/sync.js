@@ -1,11 +1,10 @@
+import { App } from '@capacitor/app'
 import { registerPlugin } from '@capacitor/core'
 import { ConvexHttpClient } from 'convex/browser'
 import { api } from '../../convex/_generated/api'
-import { googleClientId } from '../../convex/googleClient'
 
 const native = registerPlugin('WorkoutSync')
 export const config = await native.configuration()
-export const hasGoogle = !!googleClientId
 const client = new ConvexHttpClient(config.url)
 const sessionKey = 'vigor.phone.session'
 const cacheKey = 'vigor.phone.snapshot'
@@ -24,20 +23,49 @@ function begin({ token, error }) {
   return error
 }
 
-async function googleClient() {
-  const { token } = await native.google({ clientId: googleClientId })
+const base64url = (bytes) =>
+  btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/[+/=]/g, (c) => ({ '+': '-', '/': '_' })[c] || '')
+const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)))
+
+// Opens Shoo in a browser sheet, then runs a mutation as the Google account picked there.
+async function withGoogle(mutation, args) {
+  const state = random()
+  const verifier = random()
+  const app = { client_id: `origin:${new URL(config.callback).origin}`, redirect_uri: config.callback }
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))
+  const ask = new URLSearchParams({ ...app, state, code_challenge: base64url(hash), code_challenge_method: 'S256' })
+  let listener
+  const answer = new Promise((resolve) => {
+    listener = App.addListener('appUrlOpen', ({ url }) => resolve(new URL(url).searchParams))
+  })
+  // The sheet also closes when the answer arrives, so give the answer a moment to get here first.
+  const closed = native
+    .browse({ url: `https://shoo.dev/authorize?${ask}` })
+    .then(() => new Promise((resolve) => setTimeout(resolve, 1000)))
+  const reply = await Promise.race([answer, closed]).finally(async () => (await listener).remove())
+  if (!reply?.get('code') || reply.get('state') !== state) return { error: 'Google sign-in did not finish.' }
+  const response = await fetch('https://shoo.dev/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      ...app,
+      grant_type: 'authorization_code',
+      code: reply.get('code'),
+      code_verifier: verifier,
+    }),
+  })
+  if (!response.ok) return { error: 'Google sign-in did not finish.' }
   const google = new ConvexHttpClient(config.url)
-  google.setAuth(token)
-  return google
+  google.setAuth((await response.json()).id_token)
+  return google.mutation(mutation, args)
 }
 
 // Each of these returns an error message, or undefined when it worked.
 export const signIn = async (username, password) =>
   begin(await client.mutation(api.users.signIn, { username, password }))
 export const signInWithGoogle = async () =>
-  begin(await (await googleClient()).mutation(api.users.signInWithGoogle, {}))
+  begin(await withGoogle(api.users.signInWithGoogle, {}))
 export const linkGoogle = async () =>
-  (await (await googleClient()).mutation(api.users.linkGoogle, { sessionToken: session() })).error
+  (await withGoogle(api.users.linkGoogle, { sessionToken: session() })).error
 export const setLogin = async (username, password) =>
   (await client.mutation(api.users.setLogin, { sessionToken: session(), username, password })).error
 

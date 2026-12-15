@@ -3,18 +3,21 @@
 This file provides guidance to agents when working with code in this repository.
 
 ## Current Task
-- **Current Task:** None. All six Android 1.2.1 dropdowns checked on the Tecno.
+- **Current Task:** Retire the web app and ship Android 1.3.0 (branch `sunset-web`).
 
 ## Build, lint, and test commands (project-specific)
-- For personal Android builds use JDK 21 and `npm run android:dev` or `npm run android:release`. See [ANDROID.md](ANDROID.md) for pairing and in-place updates. Use the connected TECNO and Vigor Dev for workout testing to keep test records separate.
-- `npm run screenshot:github:verified` runs [`capture-github-with-state.mjs`](capture-github-with-state.mjs); it requires an existing Chrome profile at `C:/Users/Oshiogwe Ugbodaga/.gemini/antigravity-browser-profile` and fails intentionally when GitHub auth state is missing.
-- There is no `npm test` script in [`package.json`](package.json); functional validation is done with Playwright Python audits (for example [`tmp_deep_onboarding_audit.py`](tmp_deep_onboarding_audit.py) and [`audit_app.py`](audit_app.py)).
-- Single-test workflow is not parameterized; run one script per scenario and trim that script’s `main()` steps when you need a narrower check.
+- Build with JDK 21: `npm run android:dev` or `npm run android:release`. See [ANDROID.md](ANDROID.md) for signing and in-place updates.
+- `npm run lint` checks the code. `npm test` runs the Vitest files ([`model.test.js`](src/android/model.test.js), [`backend.test.ts`](convex/backend.test.ts)).
+- Vigor and Vigor Dev use the same live Convex backend. There is no test backend. A workout saved in Vigor Dev lands in the account it is signed in to, so do not save test workouts in the owner's account.
+- BlueStacks has no Android WebView and cannot run the app. Use the Tecno.
 
 ## Non-obvious architecture + code conventions
-- App auth is dual-path: Shoo OAuth + credential session token fallback. Keep both flows intact when touching auth state in [`src/App.jsx`](src/App.jsx) and key constants in [`src/lib/authStorage.js`](src/lib/authStorage.js).
-- Onboarding restore depends on localStorage key `onboarding_active_workout_id` in [`src/App.jsx`](src/App.jsx); removing this breaks mid-flow resume.
-- Shoo callback path is hardcoded as `/shoo/callback` in [`src/shoo.js`](src/shoo.js); keep auth provider config aligned.
+- The app has one entry, [`src/android/main.jsx`](src/android/main.jsx). The website was retired; the tag `web-final` holds its last state.
+- Native code sits in one Capacitor plugin, [`WorkoutSync.java`](android/app/src/main/java/com/oshiogwe/fitnesstracker/WorkoutSync.java): uploads, the browser sheet for Google sign-in, the fingerprint prompt and the rest timer.
+- The rest timer ([`RestTimer.java`](android/app/src/main/java/com/oshiogwe/fitnesstracker/RestTimer.java)) poses as a silent media player. The Tecno freezes other apps about 5 seconds after you leave them and holds their alarms, jobs and services. Do not replace it with an alarm.
+- Sign-in is a username and password, or a linked Google account. There is no sign-up: accounts come from the Convex dashboard.
+- Google sign-in goes through Shoo in a Chrome sheet (`withGoogle` in [`sync.js`](src/android/sync.js)). Shoo returns to `<convex>.convex.site`, an address Android opens in the app because [`convex/http.ts`](convex/http.ts) lists the signing keys. Shoo accepts only the paths `/shoo/callback` (Vigor) and `/auth/callback` (Vigor Dev). A new signing key or Convex address means updating that list or linking again.
+- The plan, targets, rest times, food log and display name sync through `phoneState`. Unfinished workouts and pictures stay on the phone.
 - Convex runs with `{ schemaValidation: false }` in [`convex/schema.ts`](convex/schema.ts); do not assume runtime schema enforcement for writes.
 
 ## Style rules discovered from config/code

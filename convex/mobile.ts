@@ -39,7 +39,7 @@ export const snapshot = query({
       userId,
       name: user.name || user.username || 'My account',
       username: user.passwordHash && user.username,
-      google: user.googleSubject ? user.email || 'Linked' : undefined,
+      google: !!user.googleSubject,
       state: Object.fromEntries(state.map((row) => [row.key, row.value])),
       library,
       history: sessions.map((s) => ({

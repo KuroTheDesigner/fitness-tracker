@@ -5,25 +5,24 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
+import android.net.Uri;
+import androidx.activity.result.ActivityResult;
 import androidx.biometric.BiometricManager.Authenticators;
 import androidx.biometric.BiometricPrompt;
+import androidx.browser.customtabs.CustomTabsClient;
+import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.core.content.ContextCompat;
-import androidx.credentials.CredentialManager;
-import androidx.credentials.CredentialManagerCallback;
-import androidx.credentials.GetCredentialRequest;
-import androidx.credentials.GetCredentialResponse;
-import androidx.credentials.exceptions.GetCredentialException;
 import androidx.work.*;
 import com.getcapacitor.*;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
-import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
-import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import org.json.JSONObject;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @CapacitorPlugin(name = "WorkoutSync", permissions =
@@ -38,11 +37,12 @@ public class WorkoutSync extends Plugin {
     }
 
     @PluginMethod public void configuration(PluginCall call) {
-        call.resolve(new JSObject().put("debug", debug(getContext())).put("url", endpoint(getContext())));
+        call.resolve(new JSObject().put("debug", debug(getContext())).put("url", endpoint(getContext()))
+            .put("callback", "https://" + getContext().getString(R.string.convex) + ".convex.site" + getContext().getString(R.string.sign_in_path)));
     }
 
     private static String endpoint(Context context) {
-        return debug(context) ? "https://fine-mink-251.convex.cloud" : "https://warmhearted-hummingbird-551.convex.cloud";
+        return "https://" + context.getString(R.string.convex) + ".convex.cloud";
     }
 
     // Accepts a fingerprint or face, or the phone's own PIN when those fail.
@@ -61,20 +61,18 @@ public class WorkoutSync extends Plugin {
                 .build()));
     }
 
-    @PluginMethod public void google(PluginCall call) {
-        GetCredentialRequest request = new GetCredentialRequest.Builder()
-            .addCredentialOption(new GetSignInWithGoogleOption.Builder(call.getString("clientId")).build()).build();
-        CredentialManager.create(getContext()).getCredentialAsync(getActivity(), request, null,
-            ContextCompat.getMainExecutor(getContext()),
-            new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
-                @Override public void onResult(GetCredentialResponse result) {
-                    call.resolve(new JSObject().put("token",
-                        GoogleIdTokenCredential.createFrom(result.getCredential().getData()).getIdToken()));
-                }
-                @Override public void onError(GetCredentialException error) {
-                    call.reject(error.getMessage());
-                }
-            });
+    // Opens a web page in a sheet over the app. Resolves when the sheet closes.
+    @PluginMethod public void browse(PluginCall call) {
+        CustomTabsIntent tab = new CustomTabsIntent.Builder()
+            .setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK)
+            .setInitialActivityHeightPx(getContext().getResources().getDisplayMetrics().heightPixels * 9 / 10).build();
+        // Without this a phone with no default browser asks which one to use.
+        tab.intent.setPackage(CustomTabsClient.getPackageName(getContext(), List.of("com.android.chrome")));
+        startActivityForResult(call, tab.intent.setData(Uri.parse(call.getString("url"))), "browsed");
+    }
+
+    @ActivityCallback private void browsed(PluginCall call, ActivityResult result) {
+        call.resolve();
     }
 
     @Override public void load() {

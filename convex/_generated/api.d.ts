@@ -8,7 +8,7 @@
  * @module
  */
 
-import type * as googleClient from "../googleClient.js";
+import type * as http from "../http.js";
 import type * as migrate from "../migrate.js";
 import type * as mobile from "../mobile.js";
 import type * as users from "../users.js";
@@ -20,7 +20,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
-  googleClient: typeof googleClient;
+  http: typeof http;
   migrate: typeof migrate;
   mobile: typeof mobile;
   users: typeof users;

@@ -10,7 +10,7 @@ const login = { username: 'Lifter', password: 'correct horse' }
 async function phone() {
   const t = convexTest(schema, modules)
   const userId = await t.run((ctx) => ctx.db.insert('users', { name: 'Test' }))
-  const google = t.withIdentity({ subject: 'google-1', email: 'me@example.com' })
+  const google = t.withIdentity({ subject: 'google-1' })
   await t.run((ctx) => ctx.db.patch(userId, { googleSubject: 'google-1' }))
   const { token } = await google.mutation(api.users.signInWithGoogle, {})
   return { t, google, userId, sessionToken: token! }
@@ -40,7 +40,7 @@ test('ten wrong passwords lock the account, even for the right one', async () =>
 
 test('an unlinked Google account cannot sign in until it is linked', async () => {
   const { t, sessionToken } = await phone()
-  const other = t.withIdentity({ subject: 'google-2', email: 'new@example.com' })
+  const other = t.withIdentity({ subject: 'google-2' })
   expect(await other.mutation(api.users.signInWithGoogle, {})).toHaveProperty('error')
   expect(await t.mutation(api.users.signInWithGoogle, {})).toHaveProperty('error')
   expect(await t.mutation(api.users.linkGoogle, { sessionToken })).toHaveProperty('error')

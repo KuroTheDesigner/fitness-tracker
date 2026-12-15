@@ -109,7 +109,7 @@ export const setLogin = mutation({
   },
 })
 
-// Convex checks the Google ID token before it fills in the identity.
+// Convex checks the Shoo token before it fills in the identity.
 export const linkGoogle = mutation({
   args: { sessionToken: v.string() },
   handler: async (ctx, { sessionToken }) => {
@@ -121,7 +121,7 @@ export const linkGoogle = mutation({
       .withIndex('by_googleSubject', (q) => q.eq('googleSubject', identity.subject))
       .first()
     if (taken && taken._id !== user._id) return { error: 'Another account uses that Google account.' }
-    await ctx.db.patch(user._id, { googleSubject: identity.subject, email: identity.email })
+    await ctx.db.patch(user._id, { googleSubject: identity.subject })
     return {}
   },
 })

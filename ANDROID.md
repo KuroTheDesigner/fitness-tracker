@@ -1,19 +1,21 @@
 # Vigor on the Tecno
 
-Use **Vigor** for everyday workouts. **Vigor Dev** has its own app storage and test database. Both run from the installed APK. The website and the development computer can be offline.
+Use **Vigor** for everyday workouts. **Vigor Dev** is a second copy for trying changes. It has its own app storage but uses the same live backend, so a workout saved there counts in the account it is signed in to. Both run from the installed APK and need no computer.
 
 ## Daily use
 
-- Vigor 1.2 opens on Dashboard. Resume an unfinished workout there or open Workout for the schedule. Dashboard history opens each saved summary and its read-only log.
-- Tap a future workout for a preview. Swipe a day to toggle training or rest, hold it to add or remove training, or drag its grip to exchange days. The phone imports your weekly plan on first connection and keeps the routine letters stable after that.
+- Vigor opens on Dashboard. Resume an unfinished workout there or open Workout for the schedule. Dashboard history opens each saved summary and its read-only log.
+- Tap a future workout for a preview. Swipe a day to toggle training or rest, hold it to add or remove training, or drag its grip to exchange days. Routine letters stay with their exercises.
 - Start a workout, enter kilograms when applicable and reps, then tap the check and rate effort. Tap the rating to reopen a set. The three-dot menu includes swap, remove and superset controls.
+- A rest starts when you rate a set. Leave the app and the Tecno shows the seconds left in its island. Tap the island, then the skip button, to end the rest. "Rest over" arrives when time is up.
 - Android Back leaves the draft available through Resume workout. Finish saves only rated sets. Check Dashboard for past sessions and Progress for weekly totals.
 - In a workout, drag an exercise grip onto another exercise heading to create a superset. Drag into a gap to separate or reorder. You can also select multiple exercises from the three-dot menu. Swipe a heading to request removal, then confirm.
 - In Progress, tap either side of the body map for the muscle's weekly target, remaining sets and exercise breakdown. The arrows change weeks. Each primary set earns one and a supporting set earns half. Coverage counts the share of 13 mapped groups worked. Weekly volume averages progress toward their individual targets, capped at 100% per muscle. Extra sets show bright green.
 - Below the map, choose 4, 8 or 12 weeks of load, workout frequency or best sets. The chart ends at the selected week. Bodyweight records compare reps, weighted records compare kg × reps. The top set in a session earns a trophy if it beats the previous record. The PR badge on a completed exercise compares the average work per set to its last session.
-- Change the profile picture, banner or display name in Account. These changes stay on the phone.
+- Change the profile picture, banner or display name in Account. Pictures stay on the phone.
 - A pending count means the phone has saved a workout and is waiting for the server to confirm it. Android schedules background delivery when connected. If you force-stop the app, reopen it to resume work. Account → Sync now retries.
-- The cloud stores finished workout history and sets. Drafts, changes to the weekly plan, rest settings, muscle targets and meals are local. Clearing app storage or uninstalling loses those and any unsent workouts. Use an in-place update.
+- The cloud stores finished workouts, the weekly plan, rest times, targets, the food log and your display name. Unfinished workouts and pictures stay on the phone. Clearing app storage or uninstalling loses those and any workout not sent yet. Use an in-place update.
+- Account → Fingerprint lock asks for your fingerprint or phone PIN when you open the app, or come back after 5 minutes.
 
 ## Build and update on Windows
 
@@ -31,22 +33,18 @@ adb -s <TECNO_SERIAL> install --no-streaming -r --user 0 android/app/build/outpu
 adb -s <TECNO_SERIAL> install --no-streaming -r --user 0 android/app/build/outputs/apk/release/app-release.apk
 ```
 
-Replace the serial placeholder with the current identifier listed for TECNO_KL5. Increase the version code for a new release in `android/app/build.gradle`. The Android build uses `src/android/main.jsx` and bundles fonts locally. The independent web entry and both of its login flows remain in the repository.
+Replace the serial placeholder with the current identifier listed for TECNO_KL5. Increase the version code for a new release in `android/app/build.gradle`. The Android build uses `src/android/main.jsx` and bundles fonts locally.
 
-## Reconnect a phone
+## Sign in on a phone
 
-The device stays linked for 365 days. A new installation, expiry or explicit unlink requires authorizing a new code. Use the same account to recover its history and any retained draft or pending workouts.
+Sign in with your username and password, or with the Google account you linked. A phone stays signed in for 365 days. Your plan and history load after you sign in.
 
-1. Open Vigor on the intended device. Read its code and remove spaces. The phone keeps the private random value that generated this code.
-2. In the authenticated Convex dashboard select the fitness-tracker project and the correct deployment. Release uses `warmhearted-hummingbird-551`. Dev uses `fine-mink-251`. Find the target user ID in the users table. The initial release profile is the Google profile created March 4, 2026.
-3. Run the internal function `mobile:approvePhone` as the project owner with `userId` and `challenge` (24 lowercase hexadecimal characters). In PowerShell the equivalent for release is:
+In Account → Sign-in you can set a new username or password. A signed-in phone does not ask for the old password. After 10 wrong passwords the account locks for 15 minutes.
 
-```powershell
-$link = @{userId = '<USER_ID>'; challenge = '<PHONE_CODE>'} | ConvertTo-Json -Compress
-node node_modules/convex/bin/main.js run mobile:approvePhone $link --prod
-```
+If you forget the password, set a new one from a phone that is still signed in, or sign in with your linked Google account. There is no reset by email, so link Google or keep the password somewhere safe.
 
-4. Tap **Connect account** within five minutes. The approval is single-use. Omit `--prod` for the dev client. Verify the expected schedule and history.
+### Google sign-in
 
-The Android app uses a device session for its existing cloud account. The Google website callback is unnecessary for this flow. Keep Convex active even if the Vercel site is retired.
+Link your Google account once in Account → Sign-in. After that **Continue with Google** works on any phone. It opens [Shoo](https://docs.shoo.dev/docs) in a browser sheet over the app and needs no Google Cloud setup. Shoo is in public beta, so keep a password as well.
 
+Shoo knows the app by its Convex address. If that address changes, link Google again.

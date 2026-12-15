@@ -9,8 +9,7 @@ export default defineSchema({
     passwordSalt: v.optional(v.string()),
     failedSignIns: v.optional(v.number()),
     lockedUntil: v.optional(v.number()),
-    googleSubject: v.optional(v.string()),
-    email: v.optional(v.string()),
+    googleSubject: v.optional(v.string()), // Shoo's ID for this person in this app
   })
     .index('by_username', ['username'])
     .index('by_googleSubject', ['googleSubject']),

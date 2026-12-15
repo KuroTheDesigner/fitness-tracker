@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Dumbbell, Fingerprint } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
-import { config, hasGoogle, linkGoogle, setLogin, signIn, signInWithGoogle, unlock } from './sync'
+import { config, linkGoogle, setLogin, signIn, signInWithGoogle, unlock } from './sync'
 import { Sheet } from './Screens'
 
 const lockKey = 'vigor.lock'
@@ -89,11 +89,9 @@ export function SignIn({ connect }) {
         busy={busy}
         submit={(username, password) => run(() => signIn(username, password))}
       />
-      {hasGoogle && (
-        <Button variant="outline" disabled={busy} onClick={() => run(signInWithGoogle)}>
-          Continue with Google
-        </Button>
-      )}
+      <Button variant="outline" disabled={busy} onClick={() => run(signInWithGoogle)}>
+        Continue with Google
+      </Button>
       <p role="status">{message}</p>
     </Welcome>
   )
@@ -144,17 +142,15 @@ export function Security({ username, google, refresh, logout, pending, dialog, s
           {username ? 'Reset' : 'Create'}
         </Button>
       </div>
-      {hasGoogle && (
-        <div className="row">
-          <div>
-            <b>Google</b>
-            <p>{google || 'Not linked'}</p>
-          </div>
-          <Button variant="secondary" size="sm" disabled={busy} onClick={() => run(linkGoogle)}>
-            {google ? 'Change' : 'Link'}
-          </Button>
+      <div className="row">
+        <div>
+          <b>Google</b>
+          <p>{google ? 'Linked' : 'Not linked'}</p>
         </div>
-      )}
+        <Button variant="secondary" size="sm" disabled={busy} onClick={() => run(linkGoogle)}>
+          {google ? 'Change' : 'Link'}
+        </Button>
+      </div>
       <label className="row">
         <div>
           <b>Fingerprint lock</b>
