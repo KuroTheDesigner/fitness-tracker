@@ -257,3 +257,8 @@
 
 ### Additional Context — Sample Screens
 - See `SampleScreens-OwnerNotes.md` for the full owner narrative tied to the reference screenshots (workout tracking, summary screens, weekly progress, and PR logic).
+
+### Bottom navigation motion (2026-12-15)
+The selected icon grows by about 10 px and performs one short gesture every six seconds. Nutrition cuts and lifts a bite, Dashboard lights its tiles, Workout lifts a weight, Progress traces an upward line and Account nods. Reduced motion keeps the static highlight.
+
+Verified all five selections, fixed labels, unchanged bar height and reduced motion in isolated 360 px Chromium previews with web and phone styles. Device testing remains separate.
