@@ -57,6 +57,4 @@ If you forget the password, set a new one from a phone that is still signed in, 
 
 Tap **Sign in with Google**, then select an account in Android. The app opens the linked Vigor account. Only **Sign up with Google** can create one. Cancelling leaves your account unchanged.
 
-If you used the old browser sign-in, stay signed in or use your password to open your existing account. Go to **Account → Sign-in → Google → Link** and choose your Google account once. The website keeps its own link.
-
-For an explicitly requested migration, an administrator can first verify password sign-in, then run the internal Convex mutation `users:unlinkLegacyMobileGoogle` with the matching `userId` and lowercase `username`. This removes only the old mobile ID. Existing sessions stay open. Complete the new link in the app.
+To link Google to an account that uses a password, go to **Account → Sign-in → Google → Link**. The website keeps its own link.

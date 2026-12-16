@@ -1,4 +1,4 @@
-import { internalMutation, mutation, type MutationCtx, type QueryCtx } from './_generated/server'
+import { mutation, type MutationCtx, type QueryCtx } from './_generated/server'
 import type { Id } from './_generated/dataModel'
 import { v } from 'convex/values'
 
@@ -157,18 +157,6 @@ export const signInWithGoogle = mutation({
       })
     if (!userId) return { error: 'No account uses that Google account. Sign up, or sign in with your password and link it in Account.' }
     return { token: await issueSession(ctx, userId) }
-  },
-})
-
-// Admin only. Verify password access first and match both identifiers before removing the old mobile link.
-export const unlinkLegacyMobileGoogle = internalMutation({
-  args: { userId: v.id('users'), username: v.string() },
-  handler: async (ctx, { userId, username }) => {
-    const user = await ctx.db.get(userId)
-    if (!user || user.username !== username || !user.passwordHash || !user.passwordSalt ||
-        (user.lockedUntil ?? 0) > Date.now() || !user.googleSubject || user.androidGoogleSubject)
-      throw new Error('Expected a matching account with password access and only a legacy mobile link.')
-    await ctx.db.patch(userId, { googleSubject: undefined })
   },
 })
 

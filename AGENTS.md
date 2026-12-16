@@ -16,7 +16,7 @@ This file provides guidance to agents when working with code in this repository.
 - Native code sits in one Capacitor plugin, [`WorkoutSync.java`](android/app/src/main/java/com/oshiogwe/fitnesstracker/WorkoutSync.java): uploads, the native Google account picker, the fingerprint prompt and the rest timer.
 - The rest timer ([`RestTimer.java`](android/app/src/main/java/com/oshiogwe/fitnesstracker/RestTimer.java)) poses as a silent media player. The Tecno freezes other apps about 5 seconds after you leave them and holds their alarms, jobs and services. Do not replace it with an alarm.
 - Sign-in is a username and password, or a linked Google account. The app and the website both have sign-up. `signInWithGoogle` creates an account only when the sign-up button sends `signUp`.
-- Android uses Credential Manager for every Google selection. Set the same `GOOGLE_WEB_CLIENT_ID` for Gradle and Convex. Android uses `androidGoogleSubject`. Only the website uses Shoo and `webGoogleSubject`. Never use the legacy mobile `googleSubject` for authentication or match accounts by email.
+- Android uses Credential Manager for every Google selection. Set the same `GOOGLE_WEB_CLIENT_ID` for Gradle and Convex. Android uses `androidGoogleSubject`. Only the website uses Shoo and `webGoogleSubject`. Never match accounts by email. `androidx.credentials` shows the account list on each tap, and sign-out clears its state. The Google Cloud project is `Vigor` (`centering-valve-517911-a3`).
 - The plan, targets, rest times, food log and display name sync through `phoneState`. Unfinished workouts and pictures stay on the phone.
 - Convex runs with `{ schemaValidation: false }` in [`convex/schema.ts`](convex/schema.ts); do not assume runtime schema enforcement for writes.
 

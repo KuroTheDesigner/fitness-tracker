@@ -190,9 +190,9 @@ In isolated 360 px Chromium previews with web and phone styles, each tab selecte
 
 ### Vigor 1.5.0 acceptance · 16 December 2026
 
-After signing out, people should tap **Sign in with Google**, choose their account and return to Vigor. Cancelling must leave the previous link untouched. Existing users link Google once from their signed-in account to keep their history.
+After signing out, people should tap **Sign in with Google**, choose their account and return to Vigor. Cancelling must leave the previous link untouched.
 
-Local tests passed with simulated choices. Acceptance on the Tecno and the live account migration are pending.
+Accepted on the Tecno on 16 December 2026. The owner's account lost its old browser link, gained the new one and kept its history.
 
 ### Vigor 1.4.1 acceptance · 16 December 2026
 

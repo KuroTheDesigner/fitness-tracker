@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
 import { expect, test } from 'vitest'
-import { api, internal } from './_generated/api'
+import { api } from './_generated/api'
 import schema from './schema'
 
 const modules = import.meta.glob('./**/*.*s')
@@ -123,38 +123,14 @@ test('Google sign-up makes one account, linked where you signed up', async () =>
 
 test('only the verified issuer for each platform can sign in, sign up or link', async () => {
   const { t, sessionToken, userId } = await phone()
-  await t.run((ctx) => ctx.db.patch(userId, { googleSubject: 'legacy' }))
   for (const [issuer, web] of [[webIssuer, false], [androidIssuer, true], ['https://example.com', false]] as const) {
     const wrong = t.withIdentity({ issuer, subject: 'google-1' })
     expect(await wrong.mutation(api.users.signInWithGoogle, { web, signUp: true })).toHaveProperty('error')
     expect(await wrong.mutation(api.users.linkGoogle, { web, sessionToken })).toHaveProperty('error')
   }
-  const legacy = t.withIdentity({ issuer: androidIssuer, subject: 'legacy' })
-  expect(await legacy.mutation(api.users.signInWithGoogle, {})).toHaveProperty('error')
   const other = t.withIdentity({ issuer: androidIssuer, subject: 'new' })
   await other.mutation(api.users.signInWithGoogle, { signUp: true })
   expect(await other.mutation(api.users.linkGoogle, { sessionToken })).toHaveProperty('error')
   expect(await t.run((ctx) => ctx.db.get(userId))).toMatchObject({ androidGoogleSubject: 'google-1' })
   expect(await t.run((ctx) => ctx.db.query('users').collect())).toHaveLength(2)
-})
-
-test('retiring a legacy mobile link checks the user and password fallback and preserves both sessions', async () => {
-  const { t, sessionToken, userId, google } = await phone()
-  await t.run((ctx) => ctx.db.patch(userId, {
-    androidGoogleSubject: undefined, googleSubject: 'old', webGoogleSubject: 'website',
-  }))
-  const args = { userId, username: 'lifter' }
-  const unlink = internal.users.unlinkLegacyMobileGoogle
-  await expect(t.mutation(unlink, args)).rejects.toThrow()
-  await t.mutation(api.users.setLogin, { sessionToken, ...login })
-  const { token } = await t.mutation(api.users.signIn, login)
-  await expect(t.mutation(unlink, { ...args, username: 'someone-else' })).rejects.toThrow()
-  const before = await t.run((ctx) => ctx.db.get(userId))
-  await t.mutation(unlink, args)
-  expect(await t.run((ctx) => ctx.db.get(userId))).toEqual({ ...before, googleSubject: undefined })
-  expect(await t.query(api.mobile.snapshot, { sessionToken })).toMatchObject({ google: false, webGoogle: true })
-  expect(await google.mutation(api.users.linkGoogle, { sessionToken })).toEqual({})
-  await expect(t.mutation(unlink, args)).rejects.toThrow()
-  expect(await t.query(api.mobile.snapshot, { sessionToken: token! })).toMatchObject({ userId, google: true })
-  expect(await google.mutation(api.users.signInWithGoogle, {})).toHaveProperty('token')
 })

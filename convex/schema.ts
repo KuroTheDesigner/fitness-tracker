@@ -9,7 +9,6 @@ export default defineSchema({
     passwordSalt: v.optional(v.string()),
     failedSignIns: v.optional(v.number()),
     lockedUntil: v.optional(v.number()),
-    googleSubject: v.optional(v.string()), // Legacy mobile link, never used for sign-in
     androidGoogleSubject: v.optional(v.string()), // Google's sub
     webGoogleSubject: v.optional(v.string()), // Shoo's website ID
   })

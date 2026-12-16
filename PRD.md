@@ -314,7 +314,7 @@ Verified all five selections, fixed labels, unchanged bar height and reduced mot
 
 Android requests an account choice on sign-in, sign-up, Link and Change. Signing out clears the credential provider's state. The website keeps its separate Shoo link.
 
-**Tested locally** with simulated credentials and Convex identities. Cancellation sends no link request. Sign-in cannot create an account, duplicate links are rejected, and retiring an old mobile link keeps sessions and the web link. Real tokens, the Tecno picker and migration on live data still need verification.
+**Tested on the Tecno** against the live backend with a real Google account. The account list opened on the first sign-in and again after signing out. Cancelling changed nothing. An account with no link got an error and no new account. Link worked in Vigor, and the same Google account then opened the same history in Vigor Dev. Automated tests cover wrong issuers and duplicate links. Sign-up with Google on the new picker has automated tests only.
 
 ### Vigor 1.4.1 · 16 December 2026
 
