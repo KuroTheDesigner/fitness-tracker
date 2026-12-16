@@ -33,11 +33,19 @@ adb -s <TECNO_SERIAL> install --no-streaming -r --user 0 android/app/build/outpu
 adb -s <TECNO_SERIAL> install --no-streaming -r --user 0 android/app/build/outputs/apk/release/app-release.apk
 ```
 
+If Gradle stops with "Unable to establish loopback connection", give Java a short folder for its sockets and build again:
+
+```powershell
+$d = "$env:USERPROFILE\.gradle\sock"; New-Item -ItemType Directory -Force $d | Out-Null
+$s = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($d).ShortPath
+$env:JAVA_TOOL_OPTIONS = "-Djdk.net.unixdomain.tmpdir=$s"
+```
+
 Replace the serial placeholder with the current identifier listed for TECNO_KL5. Increase the version code for a new release in `android/app/build.gradle`. The Android build uses `src/android/main.jsx` and bundles fonts locally.
 
 ## Sign in on a phone
 
-Sign in with your username and password, or with the Google account you linked. A phone stays signed in for 365 days. Your plan and history load after you sign in.
+New people tap **New here? Sign up** and use a username and password, or Google. Everyone else signs in with their username and password, or with the Google account they linked. A phone stays signed in for 365 days. Your plan and history load after you sign in.
 
 In Account → Sign-in you can set a new username or password. A signed-in phone does not ask for the old password. After 10 wrong passwords the account locks for 15 minutes.
 
@@ -45,6 +53,6 @@ If you forget the password, set a new one from a phone that is still signed in, 
 
 ### Google sign-in
 
-Link your Google account once in Account → Sign-in. After that **Continue with Google** works on any phone. It opens [Shoo](https://docs.shoo.dev/docs) in a browser sheet over the app and needs no Google Cloud setup. Shoo is in public beta, so keep a password as well.
+Link your Google account once in Account → Sign-in. After that **Sign in with Google** works on any phone. It never creates an account; only **Sign up with Google** does. Shoo remembers the Google account you used, so to pick another one, log out at shoo.dev/me in Chrome first. It opens [Shoo](https://docs.shoo.dev/docs) in a browser sheet over the app and needs no Google Cloud setup. Shoo is in public beta, so keep a password as well.
 
 Shoo knows the app by its Convex address. If that address changes, link Google again.

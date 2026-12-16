@@ -97,7 +97,6 @@ async function newLogin(ctx: QueryCtx, name: string, password: string, owner?: I
   return { login: { username, passwordSalt, passwordHash: await hashPassword(password, passwordSalt) } }
 }
 
-// Only the website offers sign-up.
 export const signUp = mutation({
   args: { name: v.string(), username: v.string(), password: v.string() },
   handler: async (ctx, args) => {
@@ -147,13 +146,16 @@ export const linkGoogle = mutation({
 })
 
 export const signInWithGoogle = mutation({
-  args: { signUp: v.optional(v.boolean()) }, // Sent by the website's sign-up button
-  handler: async (ctx, { signUp }) => {
+  args: { signUp: v.optional(v.boolean()), web: v.optional(v.boolean()) },
+  handler: async (ctx, { signUp, web }) => {
     const identity = await ctx.auth.getUserIdentity()
     let userId = identity && (await findByGoogle(ctx, identity.subject))?._id
     if (identity && !userId && signUp)
-      userId = await ctx.db.insert('users', { name: identity.name, webGoogleSubject: identity.subject })
-    if (!userId) return { error: 'No account uses that Google account. Link it in Account first.' }
+      userId = await ctx.db.insert('users', {
+        name: identity.name,
+        [web ? 'webGoogleSubject' : 'googleSubject']: identity.subject,
+      })
+    if (!userId) return { error: 'No account uses that Google account. Sign up, or sign in with your password and link it in Account.' }
     return { token: await issueSession(ctx, userId) }
   },
 })

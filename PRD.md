@@ -310,6 +310,18 @@ The selected icon grows by about 10 px and performs one short gesture every six 
 
 Verified all five selections, fixed labels, unchanged bar height and reduced motion in isolated 360 px Chromium previews with web and phone styles. Device testing remains separate.
 
+### Vigor 1.4.0 · 16 December 2026
+
+| Change | How it works |
+|---|---|
+| Sign-up in the app | First name, username and password, or Google. A Google account nobody uses gets a new account only from the sign-up button. |
+| Google sign-in, second time | It failed when Shoo needed no tap, because Chrome then kept the answer. The return page now forwards it to the app. |
+| Password on the website | Account can set a username and password, so a Google-only website account can open the app. |
+
+**Tested on the Tecno:** Google sign-in on the live backend, in the case that failed before. On a local copy of the backend: sign-up, a taken username, sign-out, and a website account opened in the app.
+
+**Not tested:** Google sign-up with a Google account that has never used Vigor. The backend part has an automatic test.
+
 ### Website in its own repository · 16 December 2026
 
 The website is back, in [fitness-tracker-web](https://github.com/KuroTheDesigner/fitness-tracker-web), at the same address. It uses the app's accounts, plan and history. The backend gained sign-up and a separate Google link for the website; nothing the app uses changed.
