@@ -59,6 +59,10 @@ async function withGoogle(mutation, args) {
   return google.mutation(mutation, args)
 }
 
+// Shoo remembers the last Google account, and only its own page can log out. This link of theirs always
+// shows Google's account list. Resolves when the person closes the sheet, with or without a choice.
+export const pickGoogle = () => native.browse({ url: 'https://shoo.dev/auth/google' })
+
 // Each of these returns an error message, or undefined when it worked.
 export const signIn = async (username, password) =>
   begin(await client.mutation(api.users.signIn, { username, password }))

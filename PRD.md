@@ -310,6 +310,14 @@ The selected icon grows by about 10 px and performs one short gesture every six 
 
 Verified all five selections, fixed labels, unchanged bar height and reduced motion in isolated 360 px Chromium previews with web and phone styles. Device testing remains separate.
 
+### Vigor 1.4.1 · 16 December 2026
+
+**Use another Google account** on the sign-in screen opens Google's account list, so nobody has to log out at shoo.dev first. **Change** in Account opens it too; before, it linked the same account again.
+
+**Tested on the Tecno, live backend:** the list opens while Shoo remembers an account; closing it without a choice; picking the linked account and signing in with it; **Change** with the same account.
+
+**Not tested:** signing in with a second Google account that has its own Vigor account.
+
 ### Vigor 1.4.0 · 16 December 2026
 
 | Change | How it works |

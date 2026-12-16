@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Dumbbell, Fingerprint } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
-import { config, linkGoogle, setLogin, signIn, signInWithGoogle, signUp, unlock } from './sync'
+import { config, linkGoogle, pickGoogle, setLogin, signIn, signInWithGoogle, signUp, unlock } from './sync'
 import { Sheet } from './Screens'
 
 const lockKey = 'vigor.lock'
@@ -96,6 +96,7 @@ function Welcome({ title, children }) {
 export function SignIn({ connect }) {
   const { busy, message, run, clear } = useAction(connect)
   const [fresh, setFresh] = useState(false)
+  const [picked, setPicked] = useState(false)
   const label = fresh ? 'Sign up' : 'Sign in'
   return (
     <Welcome title={label}>
@@ -113,6 +114,12 @@ export function SignIn({ connect }) {
       <Button variant="outline" disabled={busy} onClick={() => run(() => signInWithGoogle(fresh))}>
         {label} with Google
       </Button>
+      <Button variant="ghost" disabled={busy} onClick={() => pickGoogle().then(() => setPicked(true))}>
+        Use another Google account
+      </Button>
+      <p role="status" className="text-center">
+        {picked ? `Picked an account? Now tap ${label} with Google.` : 'Pick an account, then close the page.'}
+      </p>
       <Button
         variant="ghost"
         disabled={busy}
@@ -144,6 +151,11 @@ export function Locked({ open }) {
       </Button>
     </Welcome>
   )
+}
+
+async function changeGoogle() {
+  await pickGoogle()
+  return linkGoogle()
 }
 
 export function Security({ username, google, refresh, logout, pending, dialog, setDialog }) {
@@ -180,9 +192,9 @@ export function Security({ username, google, refresh, logout, pending, dialog, s
       <div className="row">
         <div>
           <b>Google</b>
-          <p>{google ? 'Linked' : 'Not linked'}</p>
+          <p>{google ? 'Linked. To change it, pick an account, then close the page.' : 'Not linked'}</p>
         </div>
-        <Button variant="secondary" size="sm" disabled={busy} onClick={() => run(linkGoogle)}>
+        <Button variant="secondary" size="sm" disabled={busy} onClick={() => run(google ? changeGoogle : linkGoogle)}>
           {google ? 'Change' : 'Link'}
         </Button>
       </div>

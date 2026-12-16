@@ -53,6 +53,6 @@ If you forget the password, set a new one from a phone that is still signed in, 
 
 ### Google sign-in
 
-Link your Google account once in Account → Sign-in. After that **Sign in with Google** works on any phone. It never creates an account; only **Sign up with Google** does. Shoo remembers the Google account you used, so to pick another one, log out at shoo.dev/me in Chrome first. It opens [Shoo](https://docs.shoo.dev/docs) in a browser sheet over the app and needs no Google Cloud setup. Shoo is in public beta, so keep a password as well.
+Link your Google account once in Account → Sign-in. After that **Sign in with Google** works on any phone. It never creates an account; only **Sign up with Google** does. Shoo remembers the Google account you used, even after you sign out of Vigor. To pick another one, tap **Use another Google account**, choose it, close the page, then tap **Sign in with Google**. It opens [Shoo](https://docs.shoo.dev/docs) in a browser sheet over the app and needs no Google Cloud setup. Shoo is in public beta, so keep a password as well.
 
 Shoo knows the app by its Convex address. If that address changes, link Google again.
