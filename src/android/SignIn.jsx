@@ -189,25 +189,14 @@ function AuthShell({ lines, accentLine, pose = 'neutral', voltState = 'idle', ch
             <stop offset="65%" stopColor="#00ff66" stopOpacity="0.55" />
             <stop offset="100%" stopColor="#00ff66" stopOpacity="0" />
           </linearGradient>
-          <radialGradient id="auth-motif-glow" cx="76%" cy="22%" r="46%">
-            <stop offset="0%" stopColor="#00ff66" stopOpacity="0.34" />
-            <stop offset="55%" stopColor="#00ff66" stopOpacity="0.08" />
-            <stop offset="100%" stopColor="#00ff66" stopOpacity="0" />
-          </radialGradient>
         </defs>
         <polygon points="168,0 390,0 390,378 72,302" fill="url(#auth-slash-fill)" />
-        <rect width="390" height="440" fill="url(#auth-motif-glow)" className="auth-glow-pulse" />
         <line x1="168" y1="0" x2="70" y2="306" stroke="url(#auth-beam-edge)" strokeWidth="1.75" />
-        <line
-          x1="168"
-          y1="0"
-          x2="70"
-          y2="306"
-          stroke="#b8ffd6"
-          strokeWidth="2.5"
-          className="auth-beam-sweep"
-        />
       </svg>
+      <div className="auth-glow-pulse" aria-hidden="true" />
+      <div className="auth-beam-track" aria-hidden="true">
+        <div className="auth-beam-sweep" />
+      </div>
 
       {/* Top brand bar */}
       <header className="auth-topbar">

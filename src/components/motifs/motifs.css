@@ -2,8 +2,10 @@
    VIGOR CORE — Unified 6-Motif Kinetic Motion & State System
    Shared visual DNA: Forged obsidian armor + electric #00ff66 plasma +
    cool mint #4dd8b8 recovery + warm #ff9657 max + solar gold #ffd54b PR.
-   All continuous motif motion runs on the root .vm-svg layer (compositor-only
-   transform/opacity) so SVGs rasterize once and animate at 60fps on WebView.
+   Every animated part is an independent tightly-cropped HTML/SVG layer
+   animated ONLY via GPU-composited transform & opacity (zero inner-<svg>
+   child animation, zero <feGaussianBlur>/filter/clip-path repaints) for full
+   multi-part choreography at 90Hz on Android WebView.
    ========================================================================== */
 
 .vm-host {
@@ -11,7 +13,8 @@
   --m-accent-bright: #80ffb3;
   --m-accent-mid: #16b85a;
   --m-accent-deep: #0b4a26;
-  --m-glow: rgba(0, 255, 102, 0.52);
+  --m-aura-1: rgba(0, 255, 102, 0.28);
+  --m-aura-2: rgba(0, 255, 102, 0.08);
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -32,7 +35,8 @@
   --m-accent-bright: #b8ffd6;
   --m-accent-mid: #00e05c;
   --m-accent-deep: #0e6333;
-  --m-glow: rgba(0, 255, 102, 0.78);
+  --m-aura-1: rgba(0, 255, 102, 0.34);
+  --m-aura-2: rgba(0, 255, 102, 0.1);
 }
 
 .vm-host[data-state='rest'] {
@@ -40,7 +44,8 @@
   --m-accent-bright: #a6f2e2;
   --m-accent-mid: #278072;
   --m-accent-deep: #103230;
-  --m-glow: rgba(77, 216, 184, 0.42);
+  --m-aura-1: rgba(77, 216, 184, 0.26);
+  --m-aura-2: rgba(77, 216, 184, 0.07);
 }
 
 .vm-host[data-state='max'] {
@@ -48,7 +53,8 @@
   --m-accent-bright: #ffd0ad;
   --m-accent-mid: #d95d22;
   --m-accent-deep: #4d1f0a;
-  --m-glow: rgba(255, 150, 87, 0.72);
+  --m-aura-1: rgba(255, 150, 87, 0.32);
+  --m-aura-2: rgba(255, 150, 87, 0.09);
 }
 
 .vm-host[data-state='pr'] {
@@ -56,14 +62,38 @@
   --m-accent-bright: #fff4b8;
   --m-accent-mid: #e6a817;
   --m-accent-deep: #5e4106;
-  --m-glow: rgba(255, 213, 75, 0.82);
+  --m-aura-1: rgba(255, 213, 75, 0.36);
+  --m-aura-2: rgba(255, 213, 75, 0.1);
 }
 
-.vm-svg {
+.vm-stage {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
-  overflow: visible;
+}
+
+.vm-layer {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.vm-aura {
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--m-aura-1) 0%, var(--m-aura-2) 54%, transparent 74%);
+  pointer-events: none;
+}
+.vm-aura-prism {
+  inset: 4%;
+  background: radial-gradient(circle at 50% 48%, var(--m-aura-1) 0%, var(--m-aura-2) 52%, transparent 74%);
+}
+.vm-aura-plasma {
+  inset: 4%;
+  background: radial-gradient(circle at 50% 54%, var(--m-aura-1) 0%, var(--m-aura-2) 54%, transparent 74%);
 }
 
 /* Tactile tap impulse */
@@ -78,6 +108,10 @@
 
 .vm-host.is-pulsing .vm-ripple {
   animation: vm-ripple-out 480ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.vm-host.is-pulsing .vm-stage {
+  animation: vm-tap-kick 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @keyframes vm-ripple-out {
@@ -107,119 +141,70 @@
 }
 
 /* ==========================================================================
-   COMPOSITOR-ACCELERATED MOTIF MOTION (Root .vm-svg per motif & state)
+   1. VOLT-V (The Kinetic Spark Companion)
    ========================================================================== */
-.vm-host[data-state='rest'] .vm-volt-thruster {
-  opacity: 0.3;
-}
-.vm-host[data-state='rest'] .vm-bot-bar {
-  transform: translateY(32px);
-}
-.vm-host[data-state='rest'] .vm-shard-l {
-  transform: translate(-6px, -3px);
-}
-.vm-host[data-state='rest'] .vm-shard-r {
-  transform: translate(6px, -3px);
-}
-.vm-host[data-state='rest'] .vm-shard-b {
-  transform: translate(0, 7px);
-}
-.vm-host[data-state='rest'] .vm-flame-outer,
-.vm-host[data-state='rest'] .vm-flame-mid {
-  transform-origin: 110px 168px;
-  transform: scale(0.78, 0.74);
-}
-.vm-heart-wave {
-  opacity: 0.22;
-}
-
-/* 1. VOLT-V */
-.vm-host[data-motif='volt'] .vm-svg {
+.vm-volt-body {
+  transform-origin: 50% 50%;
+  will-change: transform;
   animation: vm-volt-hover 3.6s ease-in-out infinite;
 }
-.vm-host[data-motif='volt'][data-state='active'] .vm-svg,
-.vm-host[data-motif='volt'][data-state='max'] .vm-svg {
-  animation: vm-volt-pump 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+.vm-volt-thruster {
+  transform-origin: 50% 35.7%;
+  will-change: transform, opacity;
+  animation: vm-volt-thrust 1.8s ease-in-out infinite;
 }
-.vm-host[data-motif='volt'][data-state='rest'] .vm-svg {
+.vm-volt-eyes-idle {
+  transform-origin: 50% 50%;
+  will-change: transform;
+  animation: vm-blink 4.8s infinite;
+}
+.vm-volt-crown {
+  transform-origin: 50% 50%;
+  will-change: transform;
+  animation: vm-crown-bob 1.45s ease-in-out infinite;
+}
+.vm-volt-sparks {
+  will-change: opacity;
+  animation: vm-spark-flicker 0.6s steps(2) infinite;
+}
+.vm-volt-zzz {
+  position: absolute;
+  left: 68%;
+  top: 20%;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 2px;
+  font-family: sans-serif;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--m-accent-bright);
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: vm-zzz-rise 3.4s ease-in-out infinite;
+}
+.vm-volt-z-sm {
+  font-size: 0.75em;
+  margin-top: -0.45em;
+  opacity: 0.78;
+}
+
+.vm-host[data-state='active'] .vm-volt-body,
+.vm-host[data-state='max'] .vm-volt-body {
+  animation: vm-volt-pump 0.95s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.vm-host[data-state='rest'] .vm-volt-body {
   animation: vm-volt-nap 4.8s ease-in-out infinite;
 }
-.vm-host[data-motif='volt'][data-state='pr'] .vm-svg {
+.vm-host[data-state='rest'] .vm-volt-thruster {
+  opacity: 0.3;
+  animation: none;
+  will-change: auto;
+}
+.vm-host[data-state='pr'] .vm-volt-body {
   animation: vm-volt-celebrate 1.45s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
-
-/* 2. VIG-01 */
-.vm-host[data-motif='bot'] .vm-svg {
-  animation: vm-bot-idle 3.4s ease-in-out infinite;
-}
-.vm-host[data-motif='bot'][data-state='active'] .vm-svg,
-.vm-host[data-motif='bot'][data-state='max'] .vm-svg {
-  animation: vm-bot-press 1.35s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-.vm-host[data-motif='bot'][data-state='rest'] .vm-svg {
-  animation: vm-bot-idle 5.2s ease-in-out infinite;
-}
-.vm-host[data-motif='bot'][data-state='pr'] .vm-svg {
-  animation: vm-volt-celebrate 1.4s ease-in-out infinite;
-}
-
-/* 3. APEX PRISM */
-.vm-host[data-motif='prism'] .vm-svg {
-  animation: vm-prism-float 4.4s ease-in-out infinite;
-}
-.vm-host[data-motif='prism'][data-state='active'] .vm-svg {
-  animation: vm-prism-float 2.2s ease-in-out infinite;
-}
-.vm-host[data-motif='prism'][data-state='pr'] .vm-svg {
-  animation: vm-prism-pr 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
-}
-
-/* 4. VOLT-HEART */
-.vm-host[data-motif='heart'] .vm-svg {
-  animation: vm-heart-lubdub 1.75s ease-in-out infinite;
-}
-.vm-host[data-motif='heart'][data-state='active'] .vm-svg,
-.vm-host[data-motif='heart'][data-state='max'] .vm-svg {
-  animation: vm-heart-active 0.96s ease-in-out infinite;
-}
-.vm-host[data-motif='heart'][data-state='rest'] .vm-svg {
-  animation: vm-heart-lubdub 3.4s ease-in-out infinite;
-}
-.vm-host[data-motif='heart'][data-state='pr'] .vm-svg {
-  animation: vm-heart-active 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-
-/* 5. PIN STACK */
-.vm-host[data-motif='stack'] .vm-svg {
-  animation: vm-stack-idle 3.8s ease-in-out infinite;
-}
-.vm-host[data-motif='stack'][data-state='active'] .vm-svg {
-  animation: vm-stack-rep 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-.vm-host[data-motif='stack'][data-state='rest'] .vm-svg {
-  animation: vm-stack-idle 5.2s ease-in-out infinite;
-}
-.vm-host[data-motif='stack'][data-state='pr'] .vm-svg {
-  animation: vm-stack-rep 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-
-/* 6. PLASMA V */
-.vm-host[data-motif='plasma'] .vm-svg {
-  animation: vm-flame-sway 2.8s ease-in-out infinite;
-}
-.vm-host[data-motif='plasma'][data-state='active'] .vm-svg,
-.vm-host[data-motif='plasma'][data-state='max'] .vm-svg {
-  animation: vm-flame-jet 1.05s ease-in-out infinite;
-}
-.vm-host[data-motif='plasma'][data-state='rest'] .vm-svg {
-  animation: vm-flame-pilot 4.2s ease-in-out infinite;
-}
-.vm-host[data-motif='plasma'][data-state='pr'] .vm-svg {
-  animation: vm-flame-jet 1.15s ease-in-out infinite;
-}
-
-.vm-host[data-motif].is-pulsing .vm-svg {
-  animation: vm-tap-kick 320ms cubic-bezier(0.16, 1, 0.3, 1);
+.vm-host[data-state='pr'] .vm-volt-sparks {
+  animation: vm-spark-flicker 0.7s ease-in-out infinite;
 }
 
 @keyframes vm-volt-hover {
@@ -228,25 +213,25 @@
     transform: translate3d(0, 0, 0) rotate(-1.4deg);
   }
   50% {
-    transform: translate3d(0, -4px, 0) rotate(1.4deg);
+    transform: translate3d(0, -6.5%, 0) rotate(1.4deg);
   }
 }
 @keyframes vm-volt-pump {
   0%,
   100% {
-    transform: translate3d(0, 2px, 0) scale(1.03, 0.97);
+    transform: translate3d(0, 2.5%, 0) scale(1.03, 0.96);
   }
   45% {
-    transform: translate3d(0, -5px, 0) scale(0.98, 1.04);
+    transform: translate3d(0, -9%, 0) scale(0.97, 1.05);
   }
 }
 @keyframes vm-volt-nap {
   0%,
   100% {
-    transform: translate3d(0, 2px, 0) rotate(-2.5deg);
+    transform: translate3d(0, 3.3%, 0) rotate(-2.8deg);
   }
   50% {
-    transform: translate3d(0, -1px, 0) rotate(-0.8deg);
+    transform: translate3d(0, -1.7%, 0) rotate(-0.8deg);
   }
 }
 @keyframes vm-volt-celebrate {
@@ -255,51 +240,441 @@
     transform: translate3d(0, 0, 0) scale(1);
   }
   35% {
-    transform: translate3d(0, -6px, 0) scale(1.06) rotate(-3.5deg);
+    transform: translate3d(0, -10%, 0) scale(1.06) rotate(-4deg);
   }
   65% {
-    transform: translate3d(0, -4px, 0) scale(1.04) rotate(3.5deg);
+    transform: translate3d(0, -6.7%, 0) scale(1.04) rotate(4deg);
   }
 }
+@keyframes vm-blink {
+  0%,
+  46%,
+  50%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  48%,
+  96% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes vm-volt-thrust {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.88;
+  }
+  50% {
+    transform: translate3d(0, 17%, 0) scale(0.88);
+    opacity: 0.4;
+  }
+}
+@keyframes vm-spark-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.32;
+  }
+}
+@keyframes vm-zzz-rise {
+  0% {
+    transform: translate3d(0, 4px, 0) scale(0.85);
+    opacity: 0;
+  }
+  35% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(5px, -11px, 0) scale(1.08);
+    opacity: 0;
+  }
+}
+@keyframes vm-crown-bob {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(-3deg);
+  }
+  50% {
+    transform: translate3d(0, -18%, 0) rotate(3deg);
+  }
+}
+
+/* ==========================================================================
+   2. VIG-01 (The Iron Spotter Mecha Companion)
+   ========================================================================== */
+.vm-bot-body {
+  transform-origin: 50% 65%;
+  will-change: transform;
+  animation: vm-bot-idle 3.4s ease-in-out infinite;
+}
+.vm-bot-antenna {
+  transform-origin: 50% 60%;
+  will-change: transform, opacity;
+  animation: vm-antenna-pulse 2.2s ease-in-out infinite;
+}
+.vm-bot-face-idle {
+  transform-origin: 50% 50%;
+  will-change: transform;
+  animation: vm-blink 5.2s infinite;
+}
+.vm-bot-bar {
+  transform-origin: 50% 65.4%;
+  will-change: transform;
+  animation: vm-bot-bar-idle 3.4s ease-in-out infinite;
+}
+.vm-bot-stars {
+  will-change: opacity;
+  animation: vm-spark-flicker 0.8s ease-in-out infinite;
+}
+
+.vm-host[data-state='active'] .vm-bot-bar,
+.vm-host[data-state='max'] .vm-bot-bar {
+  animation: vm-bot-press 1.25s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.vm-host[data-state='active'] .vm-bot-body,
+.vm-host[data-state='max'] .vm-bot-body {
+  animation: vm-bot-squat 1.25s ease-in-out infinite;
+}
+.vm-host[data-state='rest'] .vm-bot-bar {
+  transform: translate3d(0, 61.5%, 0);
+  animation: none;
+  transition: transform 380ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.vm-host[data-state='rest'] .vm-bot-body {
+  animation: vm-bot-idle 5.2s ease-in-out infinite;
+}
+.vm-host[data-state='pr'] .vm-bot-bar {
+  animation: vm-bot-pr-press 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.vm-host[data-state='pr'] .vm-bot-body {
+  animation: vm-volt-celebrate 1.4s ease-in-out infinite;
+}
+
 @keyframes vm-bot-idle {
   0%,
   100% {
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, -3px, 0);
+    transform: translate3d(0, -3.2%, 0);
+  }
+}
+@keyframes vm-antenna-pulse {
+  0%,
+  100% {
+    opacity: 0.62;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+@keyframes vm-bot-bar-idle {
+  0%,
+  100% {
+    transform: translate3d(0, 9.6%, 0);
+  }
+  50% {
+    transform: translate3d(0, 1.9%, 0);
   }
 }
 @keyframes vm-bot-press {
   0%,
   100% {
-    transform: translate3d(0, 2px, 0) scale(1.02, 0.98);
+    transform: translate3d(0, 15.4%, 0);
   }
   45% {
-    transform: translate3d(0, -5px, 0) scale(0.98, 1.04);
+    transform: translate3d(0, -50%, 0);
   }
   62% {
-    transform: translate3d(0, -3.5px, 0) scale(0.99, 1.02);
+    transform: translate3d(0, -42.3%, 0);
   }
 }
-@keyframes vm-prism-float {
+@keyframes vm-bot-squat {
+  0%,
+  100% {
+    transform: translate3d(0, 2.4%, 0) scale(1.03, 0.97);
+  }
+  45% {
+    transform: translate3d(0, -3.2%, 0) scale(0.98, 1.03);
+  }
+}
+@keyframes vm-bot-pr-press {
+  0%,
+  100% {
+    transform: translate3d(0, -46.2%, 0) rotate(0deg);
+  }
+  35% {
+    transform: translate3d(0, -63.5%, 0) rotate(-4deg);
+  }
+  70% {
+    transform: translate3d(0, -57.7%, 0) rotate(4deg);
+  }
+}
+
+/* ==========================================================================
+   3. APEX PRISM (Fractured Obsidian Relic — flat cropped GPU layers)
+   ========================================================================== */
+.vm-prism-core {
+  transform-origin: 50% 60.9%;
+  will-change: transform, opacity;
+  animation: vm-prism-core-float 2.8s ease-in-out infinite;
+}
+.vm-shard-l,
+.vm-shard-r,
+.vm-shard-b,
+.vm-shard-frame {
+  will-change: transform;
+}
+.vm-shard-l {
+  animation: vm-shard-l-idle 4.4s ease-in-out infinite;
+}
+.vm-shard-r {
+  animation: vm-shard-r-idle 4.4s ease-in-out infinite;
+}
+.vm-shard-b {
+  animation: vm-shard-b-idle 4.4s ease-in-out infinite;
+}
+.vm-shard-frame {
+  animation: vm-shard-frame-idle 4.4s ease-in-out infinite;
+}
+
+.vm-host[data-state='active'] .vm-shard-l,
+.vm-host[data-state='max'] .vm-shard-l {
+  animation: vm-shard-l-tight 1.2s ease-in-out infinite;
+}
+.vm-host[data-state='active'] .vm-shard-r,
+.vm-host[data-state='max'] .vm-shard-r {
+  animation: vm-shard-r-tight 1.2s ease-in-out infinite;
+}
+.vm-host[data-state='active'] .vm-shard-b,
+.vm-host[data-state='max'] .vm-shard-b {
+  animation: vm-shard-b-tight 1.2s ease-in-out infinite;
+}
+
+.vm-host[data-state='rest'] .vm-shard-l {
+  animation: vm-shard-l-rest 5s ease-in-out infinite;
+}
+.vm-host[data-state='rest'] .vm-shard-r {
+  animation: vm-shard-r-rest 5s ease-in-out infinite;
+}
+.vm-host[data-state='rest'] .vm-shard-b {
+  animation: vm-shard-b-rest 5s ease-in-out infinite;
+}
+
+.vm-host[data-state='pr'] .vm-shard-l {
+  animation: vm-shard-l-pr 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.vm-host[data-state='pr'] .vm-shard-r {
+  animation: vm-shard-r-pr 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.vm-host[data-state='pr'] .vm-shard-b {
+  animation: vm-shard-b-pr 2.1s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes vm-prism-core-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.95);
+    opacity: 0.88;
+  }
+  50% {
+    transform: translate3d(0, -3.9%, 0) scale(1.08);
+    opacity: 1;
+  }
+}
+@keyframes vm-core-pulse {
+  0%,
+  100% {
+    transform: scale(0.95);
+    opacity: 0.88;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+@keyframes vm-shard-frame-idle {
   0%,
   100% {
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, -3.5px, 0);
+    transform: translate3d(0, -3.5%, 0);
   }
 }
-@keyframes vm-prism-pr {
+@keyframes vm-shard-l-idle {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: translate3d(0, 0, 0);
   }
-  40% {
-    transform: translate3d(0, -4px, 0) scale(1.06);
+  50% {
+    transform: translate3d(-4.8%, -8.3%, 0);
   }
 }
+@keyframes vm-shard-r-idle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(4.8%, -8.3%, 0);
+  }
+}
+@keyframes vm-shard-b-idle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -2.6%, 0);
+  }
+}
+@keyframes vm-shard-l-tight {
+  0%,
+  100% {
+    transform: translate3d(3.2%, 1.2%, 0);
+  }
+  50% {
+    transform: translate3d(-3.2%, -1.2%, 0);
+  }
+}
+@keyframes vm-shard-r-tight {
+  0%,
+  100% {
+    transform: translate3d(-3.2%, 1.2%, 0);
+  }
+  50% {
+    transform: translate3d(3.2%, -1.2%, 0);
+  }
+}
+@keyframes vm-shard-b-tight {
+  0%,
+  100% {
+    transform: translate3d(0, -2.6%, 0);
+  }
+  50% {
+    transform: translate3d(0, 2.6%, 0);
+  }
+}
+@keyframes vm-shard-l-rest {
+  0%,
+  100% {
+    transform: translate3d(-9.7%, -3.6%, 0);
+  }
+  50% {
+    transform: translate3d(-16.1%, -7.1%, 0);
+  }
+}
+@keyframes vm-shard-r-rest {
+  0%,
+  100% {
+    transform: translate3d(9.7%, -3.6%, 0);
+  }
+  50% {
+    transform: translate3d(16.1%, -7.1%, 0);
+  }
+}
+@keyframes vm-shard-b-rest {
+  0%,
+  100% {
+    transform: translate3d(0, 9.2%, 0);
+  }
+  50% {
+    transform: translate3d(0, 14.5%, 0);
+  }
+}
+@keyframes vm-shard-l-pr {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  35% {
+    transform: translate3d(-16.1%, -8.3%, 0);
+  }
+  70% {
+    transform: translate3d(1.6%, 1.2%, 0);
+  }
+}
+@keyframes vm-shard-r-pr {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  35% {
+    transform: translate3d(16.1%, -8.3%, 0);
+  }
+  70% {
+    transform: translate3d(-1.6%, 1.2%, 0);
+  }
+}
+@keyframes vm-shard-b-pr {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  35% {
+    transform: translate3d(0, 13.2%, 0);
+  }
+  70% {
+    transform: translate3d(0, -1.3%, 0);
+  }
+}
+
+/* ==========================================================================
+   4. VOLT-HEART (Armored Biomechanical Core)
+   ========================================================================== */
+.vm-heart-body {
+  transform-origin: 50% 51.6%;
+  will-change: transform;
+  animation: vm-heart-lubdub 1.75s ease-in-out infinite;
+}
+.vm-heart-wave {
+  transform-origin: 50% 50.7%;
+  will-change: transform, opacity;
+  animation: vm-heart-ripple 1.75s ease-out infinite;
+}
+.vm-heart-wave-2 {
+  animation-delay: -0.875s;
+}
+
+.vm-host[data-state='active'] .vm-heart-body,
+.vm-host[data-state='max'] .vm-heart-body {
+  animation: vm-heart-active 0.92s ease-in-out infinite;
+}
+.vm-host[data-state='active'] .vm-heart-wave,
+.vm-host[data-state='max'] .vm-heart-wave {
+  animation: vm-heart-ripple 0.92s ease-out infinite;
+}
+.vm-host[data-state='active'] .vm-heart-wave-2,
+.vm-host[data-state='max'] .vm-heart-wave-2 {
+  animation-delay: -0.46s;
+}
+
+.vm-host[data-state='rest'] .vm-heart-body {
+  animation: vm-heart-lubdub 3.4s ease-in-out infinite;
+}
+.vm-host[data-state='rest'] .vm-heart-wave {
+  animation: vm-heart-ripple 3.4s ease-out infinite;
+}
+.vm-host[data-state='rest'] .vm-heart-wave-2 {
+  animation-delay: -1.7s;
+}
+
+.vm-host[data-state='pr'] .vm-heart-body {
+  animation: vm-heart-active 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.vm-host[data-state='pr'] .vm-heart-wave {
+  animation: vm-heart-ripple 1.15s ease-out infinite;
+}
+.vm-host[data-state='pr'] .vm-heart-wave-2 {
+  animation-delay: -0.575s;
+}
+
 @keyframes vm-heart-lubdub {
   0%,
   100% {
@@ -324,25 +699,60 @@
     transform: scale(0.98);
   }
   18% {
-    transform: scale(1.1);
+    transform: scale(1.11);
   }
   34% {
     transform: scale(0.98);
   }
   48% {
-    transform: scale(1.06);
+    transform: scale(1.07);
   }
   68% {
     transform: scale(0.98);
   }
 }
+@keyframes vm-heart-ripple {
+  0% {
+    transform: scale(0.94);
+    opacity: 0.62;
+  }
+  75%,
+  100% {
+    transform: scale(1.26);
+    opacity: 0;
+  }
+}
+
+/* ==========================================================================
+   5. PIN STACK (Sculptural Isometric Weight Stack)
+   ========================================================================== */
+.vm-stack-lift {
+  will-change: transform;
+  animation: vm-stack-idle 3.8s ease-in-out infinite;
+}
+.vm-stack-beam {
+  will-change: opacity;
+  animation: vm-beam-breathe 2.6s ease-in-out infinite;
+}
+
+.vm-host[data-state='active'] .vm-stack-lift,
+.vm-host[data-state='max'] .vm-stack-lift {
+  animation: vm-stack-rep 1.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.vm-host[data-state='rest'] .vm-stack-lift {
+  animation: vm-stack-rest 4.8s ease-in-out infinite;
+}
+.vm-host[data-state='pr'] .vm-stack-lift {
+  animation: vm-stack-pr 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
 @keyframes vm-stack-idle {
   0%,
   100% {
     transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, -2.5px, 0);
+    transform: translate3d(0, -3.5%, 0);
   }
 }
 @keyframes vm-stack-rep {
@@ -351,39 +761,164 @@
     transform: translate3d(0, 0, 0);
   }
   45% {
-    transform: translate3d(0, -5px, 0);
+    transform: translate3d(0, -15.5%, 0);
   }
-  65% {
-    transform: translate3d(0, -3.5px, 0);
-  }
-}
-@keyframes vm-flame-sway {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1, 1) rotate(-1.2deg);
-  }
-  50% {
-    transform: translate3d(0, -2px, 0) scale(1.03, 1.05) rotate(1.4deg);
+  62% {
+    transform: translate3d(0, -13.4%, 0);
   }
 }
-@keyframes vm-flame-jet {
+@keyframes vm-stack-rest {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) scale(1.02, 1.03) rotate(-1.5deg);
+    transform: translate3d(0, 1.4%, 0);
   }
   50% {
-    transform: translate3d(0, -3px, 0) scale(0.97, 1.1) rotate(1.5deg);
+    transform: translate3d(0, -0.7%, 0);
+  }
+}
+@keyframes vm-stack-pr {
+  0%,
+  100% {
+    transform: translate3d(0, -2.8%, 0);
+  }
+  42% {
+    transform: translate3d(0, -18.3%, 0);
+  }
+  66% {
+    transform: translate3d(0, -15.5%, 0);
+  }
+}
+@keyframes vm-beam-breathe {
+  0%,
+  100% {
+    opacity: 0.36;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+/* ==========================================================================
+   6. PLASMA V (Geometric Forge Flame)
+   ========================================================================== */
+.vm-flame-outer {
+  transform-origin: 50% 94.3%;
+  will-change: transform;
+  animation: vm-flame-sway-1 2.9s ease-in-out infinite;
+}
+.vm-flame-mid {
+  transform-origin: 50% 96.4%;
+  will-change: transform;
+  animation: vm-flame-sway-2 2.2s ease-in-out infinite;
+}
+.vm-flame-core {
+  transform-origin: 50% 80%;
+  will-change: transform, opacity;
+  animation: vm-core-pulse 1.7s ease-in-out infinite;
+}
+
+.vm-ember {
+  position: absolute;
+  width: 4%;
+  height: 4%;
+  min-width: 2.5px;
+  min-height: 2.5px;
+  border-radius: 0.5px;
+  background: var(--m-accent-bright);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.vm-ember-1 {
+  left: 37.3%;
+  top: 33.6%;
+  animation: vm-ember-up 2.6s ease-out infinite;
+}
+.vm-ember-2 {
+  left: 62.7%;
+  top: 30.9%;
+  animation: vm-ember-up 2.6s ease-out 0.9s infinite;
+}
+.vm-ember-3 {
+  left: 50%;
+  top: 20.9%;
+  animation: vm-ember-up 2.6s ease-out 1.7s infinite;
+}
+
+.vm-host[data-state='active'] .vm-flame-outer,
+.vm-host[data-state='max'] .vm-flame-outer {
+  animation: vm-flame-jet-1 0.95s ease-in-out infinite;
+}
+.vm-host[data-state='active'] .vm-flame-mid,
+.vm-host[data-state='max'] .vm-flame-mid {
+  animation: vm-flame-jet-2 0.75s ease-in-out infinite;
+}
+.vm-host[data-state='rest'] .vm-flame-outer {
+  will-change: transform, opacity;
+  animation: vm-flame-pilot 4.2s ease-in-out infinite;
+}
+.vm-host[data-state='pr'] .vm-flame-outer {
+  animation: vm-flame-jet-1 1.05s ease-in-out infinite;
+}
+
+@keyframes vm-flame-sway-1 {
+  0%,
+  100% {
+    transform: scale(1, 1) skewX(-1.4deg);
+  }
+  50% {
+    transform: scale(1.03, 1.06) skewX(1.8deg);
+  }
+}
+@keyframes vm-flame-sway-2 {
+  0%,
+  100% {
+    transform: scale(1, 1) skewX(1.8deg);
+  }
+  50% {
+    transform: scale(0.97, 1.07) skewX(-2.2deg);
+  }
+}
+@keyframes vm-flame-jet-1 {
+  0%,
+  100% {
+    transform: scale(1.02, 1.04) skewX(-2deg);
+  }
+  50% {
+    transform: scale(0.96, 1.14) skewX(2deg);
+  }
+}
+@keyframes vm-flame-jet-2 {
+  0%,
+  100% {
+    transform: scale(0.98, 1.06) skewX(2.4deg);
+  }
+  50% {
+    transform: scale(1.04, 1.17) skewX(-2deg);
   }
 }
 @keyframes vm-flame-pilot {
   0%,
   100% {
-    transform: scale(0.94);
+    transform: scale(0.75, 0.7);
     opacity: 0.85;
   }
   50% {
-    transform: scale(1);
+    transform: scale(0.8, 0.77);
     opacity: 1;
+  }
+}
+@keyframes vm-ember-up {
+  0% {
+    transform: translate3d(-50%, 100%, 0) rotate(45deg) scale(0.55);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-50%, -320%, 0) rotate(45deg) scale(1.05);
+    opacity: 0;
   }
 }
 

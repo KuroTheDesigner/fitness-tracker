@@ -310,6 +310,21 @@ The selected icon grows by about 10 px and performs one short gesture every six 
 
 Verified all five selections, fixed labels, unchanged bar height and reduced motion in isolated 360 px Chromium previews with web and phone styles. Device testing remains separate.
 
+### Volte 2.0.0 · GPU-Layered Multi-Part Animation Restoration · 17 December 2026
+
+Restored Volte 2.0.0's full multi-part character choreography, active BottomNav icon animations, and Sign-In/Rest-pill luminous polish via tightly-cropped GPU-composited HTML/SVG layers (`transform` + `opacity` only, zero inner-SVG child animation, zero `<feGaussianBlur>`/`drop-shadow`/`backdrop-filter`/`clip-path` repaints), achieving full visual fidelity alongside locked 90Hz Android WebView performance.
+
+| Area | What changed |
+|---|---|
+| 6-Motif choreography (`VigorMotifs.jsx`, `motifs.css`) | Split every motif's independently moving parts into tightly cropped (`cropBox`) stacked GPU layers with self-contained `<defs>` and `.vm-stage` tap-kick reaction: **Volt-V** (floating body + independent idle eye-blink, flickering thruster chevron, charge sparks, rising `Z z` rest layer, bobbing PR crown), **VIG-01** (breathing chassis + idle eye-blink + pulsing antenna + independently pressing overhead barbell + PR stars), **Apex Prism** (pulsing core + 3 independently drifting obsidian shards at hero sizes / streamlined 2-layer badge at compact sizes), **Volt-Heart** (beating heart core + dual expanding pulse ripple rings), **Pin Stack** (static lower plates + independently lifting upper weight plates + breathing energy beam), and **Plasma V** (counter-swaying outer/inner flames + pulsing white-hot core + rising rotated-square diamond embers). |
+| Active BottomNav choreography (`BottomNav.jsx`, `BottomNav.css`) | Kept inactive tabs as a single static `<svg>` and split the active tab into GPU-composited stacked layers with a rising diamond ember and richer luminous radial bloom (no `drop-shadow`): **Nutrition** alternating fork/knife lift, **Stats** dual counter-swaying Plasma-V flames, **Workout** lifting barbell over planted base, **Progress** 3 staggered cascading ascension bars, and **Account** hovering head over planted armored shoulders. |
+| Sign-In & Rest-pill polish (`SignIn.jsx`, `phone.css`) | Restored the Sign-In diagonal light-beam sweep as a GPU-composited rotated HTML highlight track (`translate3d` + `opacity`), Sign-In radial glow breathing (`opacity` layer), active rest-timer pill breathing mint halo (`::after` `scale` + `opacity`), and soft emerald radial glow behind the centered Fingerprint trigger. Extended `html.app-hidden` pause rules to `::before`/`::after` pseudo-elements and preserved full `prefers-reduced-motion: reduce` support. |
+
+**Measured & tested on the Tecno (`12680154BE007534`, Volte Dev `com.oshiogwe.fitnesstracker.dev`, 90Hz display):**
+- **Idle 3.5s on Stats (`dumpsys gfxinfo`):** **0.00% janky frames** (0/323 frames, ~92fps), frame percentiles (p50/p90/p95/p99) **11/14/15/18 ms** (GPU p50/p99 **2/4 ms**), **0 Missed Vsync**, **0 Slow UI thread**, **0 Slow issue draw commands** (improving over PR #10's 1.11% idle jank and pre-PR10's 89.11%).
+- **Interactive 5-tab sweep + scrolling (`dumpsys gfxinfo`):** **0.68% janky frames** (8/1178 frames), frame percentiles (p50/p90/p95/p99) **10/15/17/36 ms** (GPU p50/p99 **2/5 ms**), **0 Missed Vsync**, **2 Slow UI thread** (improving over PR #10's 2.60% interactive jank and pre-PR10's 36.50%).
+- Visually verified all 5 tabs (`Stats`, `Workout`, `Progress`, `Nutrition`, `Account`) on device with zero layer alignment drift or cropping artifacts, zero errors in `adb logcat -d -s Chromium:E WebView:E WorkoutSync:E AndroidRuntime:E`, `npm run lint` passing, and `npm test` (16/16) passing. Zero test workouts saved to live Convex; signed release APK not built or deployed.
+
 ### Volte 2.0.0 · Android WebView Performance & Responsiveness Pass · 16 December 2026
 
 Eliminated Android WebView GPU/Skia frame-rate bottlenecks, unnecessary React re-renders, and monolithic initial bundle parsing while keeping the full Volte 2.0.0 6-motif neon aesthetic, Plasma-V bottom nav, fingerprint sign-in, and copy intact.
