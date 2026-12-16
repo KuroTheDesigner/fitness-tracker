@@ -201,11 +201,20 @@ b {
 
 /* Rest Timer Pill (Cool Mint Recovery Mode with Volt-Heart) */
 .rest-pill {
+  position: relative;
   border-color: rgba(77, 216, 184, 0.55);
   background: rgba(77, 216, 184, 0.11);
   color: #a6f2e2;
-  box-shadow: 0 0 0 2px rgba(77, 216, 184, 0.14);
   animation: pill-pop 240ms var(--ease-out-expo) both;
+}
+.rest-pill::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 99px;
+  border: 2px solid rgba(77, 216, 184, 0.48);
+  pointer-events: none;
+  animation: rest-breathe 2.4s ease-in-out infinite 240ms;
 }
 @keyframes pill-pop {
   from {
@@ -215,6 +224,17 @@ b {
   to {
     opacity: 1;
     transform: scale(1);
+  }
+}
+@keyframes rest-breathe {
+  0%,
+  100% {
+    transform: scale(0.98);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.08, 1.24);
+    opacity: 0.12;
   }
 }
 
@@ -487,10 +507,71 @@ b {
 }
 
 .auth-glow-pulse {
-  opacity: 0.92;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 55%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 76% 40%,
+    rgba(0, 255, 102, 0.34) 0%,
+    rgba(0, 255, 102, 0.08) 46%,
+    rgba(0, 255, 102, 0) 74%
+  );
+  animation: auth-glow-breathe 4.4s ease-in-out infinite;
 }
+
+.auth-beam-track {
+  position: absolute;
+  top: 0;
+  left: min(calc(50% - 3.2dvh), 43.08%);
+  width: 4px;
+  height: 39dvh;
+  transform-origin: top center;
+  transform: translateX(-50%) rotate(17.76deg);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
 .auth-beam-sweep {
-  opacity: 0.45;
+  width: 2.5px;
+  height: 68px;
+  margin: 0 auto;
+  border-radius: 99px;
+  background: linear-gradient(180deg, transparent 0%, #80ffb3 35%, #dcffe9 55%, #00ff66 80%, transparent 100%);
+  opacity: 0;
+  animation: auth-slash-sweep 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes auth-glow-breathe {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes auth-slash-sweep {
+  0% {
+    transform: translate3d(0, -72px, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.95;
+  }
+  42% {
+    transform: translate3d(0, 39dvh, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 39dvh, 0);
+    opacity: 0;
+  }
 }
 
 .auth-topbar {
@@ -708,6 +789,20 @@ b {
 .auth-bio-wave-2 {
   animation-delay: 1.7s;
 }
+.auth-bio-btn::after {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(0, 255, 102, 0.28) 0%,
+    rgba(0, 255, 102, 0.08) 48%,
+    rgba(0, 255, 102, 0) 74%
+  );
+  z-index: 0;
+  pointer-events: none;
+}
 .auth-bio-icon {
   position: relative;
   z-index: 1;
@@ -831,18 +926,6 @@ b {
 }
 .auth-switch-btn:not(:disabled):active {
   color: #ffffff;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .auth-glow-pulse,
-  .auth-beam-sweep,
-  .auth-motif-halo,
-  .auth-spark,
-  .auth-bio-aura,
-  .auth-bio-wave,
-  .auth-bio-icon {
-    animation: none !important;
-  }
 }
 
 /* Directional screen & tab transitions (backwards fill only so finished views never trap fixed modals/sticky headers) */
@@ -1771,12 +1854,27 @@ h3,
 }
 
 /* Pause background loops when app is hidden to save battery */
-html.app-hidden * {
+html.app-hidden *,
+html.app-hidden *::before,
+html.app-hidden *::after {
   animation-play-state: paused !important;
 }
 
 /* Accessible reduced motion: remove spatial movement, preserve legible opacity & color feedback */
 @media (prefers-reduced-motion: reduce) {
+  .rest-pill::after,
+  .auth-glow-pulse,
+  .auth-beam-sweep,
+  .auth-motif-halo,
+  .auth-spark,
+  .auth-bio-aura,
+  .auth-bio-wave,
+  .auth-bio-icon {
+    animation: none !important;
+  }
+  .rest-pill::after {
+    opacity: 0.3;
+  }
   .view-right,
   .view-left,
   .view-up,
