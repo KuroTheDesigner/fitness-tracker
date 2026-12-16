@@ -12,11 +12,11 @@ This file provides guidance to agents when working with code in this repository.
 - BlueStacks has no Android WebView and cannot run the app. Use the Tecno.
 
 ## Non-obvious architecture + code conventions
-- The app has one entry, [`src/android/main.jsx`](src/android/main.jsx). The website was retired; the tag `web-final` holds its last state.
+- The app has one entry, [`src/android/main.jsx`](src/android/main.jsx). The website has its own repository, [fitness-tracker-web](https://github.com/KuroTheDesigner/fitness-tracker-web), in the folder `../Fitness Tracker Web`. It uses the functions in `convex/` here, so a change to them can break it.
 - Native code sits in one Capacitor plugin, [`WorkoutSync.java`](android/app/src/main/java/com/oshiogwe/fitnesstracker/WorkoutSync.java): uploads, the browser sheet for Google sign-in, the fingerprint prompt and the rest timer.
 - The rest timer ([`RestTimer.java`](android/app/src/main/java/com/oshiogwe/fitnesstracker/RestTimer.java)) poses as a silent media player. The Tecno freezes other apps about 5 seconds after you leave them and holds their alarms, jobs and services. Do not replace it with an alarm.
-- Sign-in is a username and password, or a linked Google account. There is no sign-up: accounts come from the Convex dashboard.
-- Google sign-in goes through Shoo in a Chrome sheet (`withGoogle` in [`sync.js`](src/android/sync.js)). Shoo returns to `<convex>.convex.site`, an address Android opens in the app because [`convex/http.ts`](convex/http.ts) lists the signing keys. Shoo accepts only the paths `/shoo/callback` (Vigor) and `/auth/callback` (Vigor Dev). A new signing key or Convex address means updating that list or linking again.
+- Sign-in is a username and password, or a linked Google account. The app has no sign-up; the website does (`users.signUp`).
+- Google sign-in goes through Shoo in a Chrome sheet (`withGoogle` in [`sync.js`](src/android/sync.js)). Shoo returns to `<convex>.convex.site`, an address Android opens in the app because [`convex/http.ts`](convex/http.ts) lists the signing keys. Shoo accepts only the paths `/shoo/callback` (Vigor) and `/auth/callback` (Vigor Dev). A new signing key or Convex address means updating that list or linking again. Shoo gives each address its own ID for a person, so the website's link is separate (`webGoogleSubject`).
 - The plan, targets, rest times, food log and display name sync through `phoneState`. Unfinished workouts and pictures stay on the phone.
 - Convex runs with `{ schemaValidation: false }` in [`convex/schema.ts`](convex/schema.ts); do not assume runtime schema enforcement for writes.
 

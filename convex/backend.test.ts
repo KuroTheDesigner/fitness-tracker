@@ -78,3 +78,27 @@ test('a workout uploads once and keeps a custom exercise', async () => {
     { name: 'Landmine press', muscle: 'Shoulders', secondary: ['Chest'], video: 'https://youtu.be/abc' },
   ])
 })
+
+test('the website signs up an account that the app can open', async () => {
+  const t = convexTest(schema, modules)
+  expect(await t.mutation(api.users.signUp, { name: ' ', ...login })).toHaveProperty('error')
+  expect(await t.mutation(api.users.signUp, { name: 'Ada', username: 'ada', password: 'short' })).toHaveProperty('error')
+  const { token } = await t.mutation(api.users.signUp, { name: 'Ada', ...login })
+  expect(await t.query(api.mobile.snapshot, { sessionToken: token! })).toMatchObject({ name: 'Ada', username: 'lifter', state: {} })
+  expect(await t.mutation(api.users.signUp, { name: 'Eve', ...login })).toEqual({ error: 'That username is taken.' })
+  expect(await t.mutation(api.users.signIn, login)).toHaveProperty('token')
+})
+
+test('the website and the app keep separate Google links to one account', async () => {
+  const { t, google, userId, sessionToken } = await phone()
+  const web = t.withIdentity({ subject: 'google-1-on-web' })
+  expect(await web.mutation(api.users.signInWithGoogle, {})).toHaveProperty('error')
+  expect(await web.mutation(api.users.linkGoogle, { sessionToken, web: true })).toEqual({})
+  for (const client of [google, web]) {
+    const { token } = await client.mutation(api.users.signInWithGoogle, { signUp: true })
+    expect((await t.query(api.mobile.snapshot, { sessionToken: token! }))?.userId).toBe(userId)
+  }
+  const stranger = t.withIdentity({ subject: 'google-3' })
+  expect(await stranger.mutation(api.users.signInWithGoogle, { signUp: true })).toHaveProperty('token')
+  expect(await stranger.mutation(api.users.linkGoogle, { sessionToken, web: true })).toHaveProperty('error')
+})

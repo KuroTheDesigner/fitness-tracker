@@ -188,6 +188,10 @@ Fitness Tracker V1 — UX/Product Expansion Plan (sample-screen aligned)
 ### Bottom navigation acceptance (2026-12-15)
 In isolated 360 px Chromium previews with web and phone styles, each tab selected the correct destination. Only the current icon animated, with over five seconds of rest between gestures. With reduced motion enabled, the current tab remained distinct without movement.
 
+### Website in its own repository · 16 December 2026
+
+The website is live again with its own repository, on the app's accounts, plan and history. This replaces the note below that the website is gone. The owner still has to sign in there once.
+
 ### Vigor 1.3.0 acceptance · 15 December 2026
 
 The product is now one Android app for one owner. The website, its sign-up and its test accounts are gone. Requirements above that only concern the website are closed.

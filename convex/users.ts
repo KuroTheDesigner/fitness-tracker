@@ -81,63 +81,80 @@ export const signIn = mutation({
   },
 })
 
+// Returns the fields to store, or the reason the login is not allowed.
+async function newLogin(ctx: QueryCtx, name: string, password: string, owner?: Id<'users'>) {
+  const username = name.trim().toLowerCase()
+  if (!/^[a-z0-9._-]{3,24}$/.test(username))
+    return { error: 'Use 3 to 24 letters, numbers, dots, dashes or underscores.' }
+  if (password.length < 8 || password.length > 128)
+    return { error: 'Use a password of 8 or more characters.' }
+  const taken = await ctx.db
+    .query('users')
+    .withIndex('by_username', (q) => q.eq('username', username))
+    .first()
+  if (taken && taken._id !== owner) return { error: 'That username is taken.' }
+  const passwordSalt = randomHex(16)
+  return { login: { username, passwordSalt, passwordHash: await hashPassword(password, passwordSalt) } }
+}
+
+// Only the website offers sign-up.
+export const signUp = mutation({
+  args: { name: v.string(), username: v.string(), password: v.string() },
+  handler: async (ctx, args) => {
+    const name = args.name.trim()
+    if (!name || name.length > 40) return { error: 'Enter a name of 1 to 40 letters.' }
+    const { login, error } = await newLogin(ctx, args.username, args.password)
+    if (!login) return { error }
+    return { token: await issueSession(ctx, await ctx.db.insert('users', { name, ...login })) }
+  },
+})
+
 // A signed-in phone may set a new password without the old one.
 export const setLogin = mutation({
   args: { sessionToken: v.string(), username: v.string(), password: v.string() },
   handler: async (ctx, args) => {
     const user = await account(ctx, args.sessionToken)
     if (!user) return { error: 'Sign in again.' }
-    const username = args.username.trim().toLowerCase()
-    if (!/^[a-z0-9._-]{3,24}$/.test(username))
-      return { error: 'Use 3 to 24 letters, numbers, dots, dashes or underscores.' }
-    if (args.password.length < 8 || args.password.length > 128)
-      return { error: 'Use a password of 8 or more characters.' }
-    const taken = await ctx.db
-      .query('users')
-      .withIndex('by_username', (q) => q.eq('username', username))
-      .first()
-    if (taken && taken._id !== user._id) return { error: 'That username is taken.' }
-    const passwordSalt = randomHex(16)
-    await ctx.db.patch(user._id, {
-      username,
-      passwordSalt,
-      passwordHash: await hashPassword(args.password, passwordSalt),
-      failedSignIns: undefined,
-      lockedUntil: undefined,
-    })
+    const { login, error } = await newLogin(ctx, args.username, args.password, user._id)
+    if (!login) return { error }
+    await ctx.db.patch(user._id, { ...login, failedSignIns: undefined, lockedUntil: undefined })
     return {}
   },
 })
 
+const findByGoogle = async (ctx: QueryCtx, subject: string) =>
+  (await ctx.db
+    .query('users')
+    .withIndex('by_googleSubject', (q) => q.eq('googleSubject', subject))
+    .first()) ??
+  (await ctx.db
+    .query('users')
+    .withIndex('by_webGoogleSubject', (q) => q.eq('webGoogleSubject', subject))
+    .first())
+
 // Convex checks the Shoo token before it fills in the identity.
 export const linkGoogle = mutation({
-  args: { sessionToken: v.string() },
-  handler: async (ctx, { sessionToken }) => {
+  args: { sessionToken: v.string(), web: v.optional(v.boolean()) },
+  handler: async (ctx, { sessionToken, web }) => {
     const user = await account(ctx, sessionToken)
     const identity = await ctx.auth.getUserIdentity()
     if (!user || !identity) return { error: 'Sign in again.' }
-    const taken = await ctx.db
-      .query('users')
-      .withIndex('by_googleSubject', (q) => q.eq('googleSubject', identity.subject))
-      .first()
+    const taken = await findByGoogle(ctx, identity.subject)
     if (taken && taken._id !== user._id) return { error: 'Another account uses that Google account.' }
-    await ctx.db.patch(user._id, { googleSubject: identity.subject })
+    await ctx.db.patch(user._id, { [web ? 'webGoogleSubject' : 'googleSubject']: identity.subject })
     return {}
   },
 })
 
 export const signInWithGoogle = mutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { signUp: v.optional(v.boolean()) }, // Sent by the website's sign-up button
+  handler: async (ctx, { signUp }) => {
     const identity = await ctx.auth.getUserIdentity()
-    const user =
-      identity &&
-      (await ctx.db
-        .query('users')
-        .withIndex('by_googleSubject', (q) => q.eq('googleSubject', identity.subject))
-        .unique())
-    if (!user) return { error: 'No account uses that Google account. Link it in Account first.' }
-    return { token: await issueSession(ctx, user._id) }
+    let userId = identity && (await findByGoogle(ctx, identity.subject))?._id
+    if (identity && !userId && signUp)
+      userId = await ctx.db.insert('users', { name: identity.name, webGoogleSubject: identity.subject })
+    if (!userId) return { error: 'No account uses that Google account. Link it in Account first.' }
+    return { token: await issueSession(ctx, userId) }
   },
 })
 

@@ -310,6 +310,16 @@ The selected icon grows by about 10 px and performs one short gesture every six 
 
 Verified all five selections, fixed labels, unchanged bar height and reduced motion in isolated 360 px Chromium previews with web and phone styles. Device testing remains separate.
 
+### Website in its own repository · 16 December 2026
+
+The website is back, in [fitness-tracker-web](https://github.com/KuroTheDesigner/fitness-tracker-web), at the same address. It uses the app's accounts, plan and history. The backend gained sign-up and a separate Google link for the website; nothing the app uses changed.
+
+**Tested on a local copy of the backend:** sign-up, sign-in, sign-out, onboarding and its three steps, logging, rest timer, superset, swap, custom exercise, remove, reload, an old unfinished workout, finish, records and charts, and a plan change from another device.
+
+**Tested on live:** the page loads the new version, and Google sign-in reaches Shoo and returns after Cancel. Live data did not change.
+
+**Not tested:** signing in on the live website, and Vigor on the Tecno after the backend update.
+
 ### Vigor 1.3.0 · 15 December 2026
 
 The website is retired. Vigor is an Android app only, and notes above about web screens, onboarding and Lessons are history. The tag `web-final` holds the last web code.
