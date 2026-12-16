@@ -188,6 +188,10 @@ Fitness Tracker V1 — UX/Product Expansion Plan (sample-screen aligned)
 ### Bottom navigation acceptance (2026-12-15)
 In isolated 360 px Chromium previews with web and phone styles, each tab selected the correct destination. Only the current icon animated, with over five seconds of rest between gestures. With reduced motion enabled, the current tab remained distinct without movement.
 
+### Vigor 1.4.1 acceptance · 16 December 2026
+
+People can choose which Google account to use without leaving the app to log out.
+
 ### Vigor 1.4.0 acceptance · 16 December 2026
 
 Other people can now make an account in the app. Google sign-in works again after a sign-out; the owner's account was signed in this way on the Tecno.
