@@ -1,46 +1,111 @@
-import { useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import { Check, ChevronsDown, ChevronsUp, Ellipsis, Plus, Timer, Trash2, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import DragHandle from './DragHandle'
-
 import { score, minutes } from './model'
+
 function average(sets) {
   return sets.reduce((n, s) => n + score(s), 0) / (sets.length || 1)
 }
 
-function ExerciseHeading({ e, i, letter, move, menu, pr }) {
-  const [dx, setDx] = useState(0)
-  const origin = useRef()
+const pulse = (ms) => {
+  try {
+    navigator.vibrate?.(ms)
+  } catch {
+    // Ignore when unavailable
+  }
+}
+
+const SWIPE_THRESHOLD = 88
+const SWIPE_MAX = 132
+
+const ExerciseHeading = memo(function ExerciseHeading({ e, i, letter, move, menu, pr }) {
+  const headRef = useRef(null)
+  const bgRef = useRef(null)
+  const state = useRef({ active: false, x: 0, y: 0, dx: 0, armed: false, raf: 0 })
+
+  useEffect(() => {
+    const s = state.current
+    return () => {
+      if (s.raf) cancelAnimationFrame(s.raf)
+    }
+  }, [])
+
+  const applyOffset = (dx, swiping) => {
+    const head = headRef.current
+    const bg = bgRef.current
+    if (!head || !bg) return
+    head.classList.toggle('is-swiping', swiping)
+    head.style.transform = dx ? `translate3d(${dx}px, 0, 0)` : ''
+    bg.classList.toggle('is-visible', swiping && Math.abs(dx) > 4)
+    const armed = Math.abs(dx) >= SWIPE_THRESHOLD
+    if (armed !== state.current.armed) {
+      state.current.armed = armed
+      bg.classList.toggle('is-armed', armed)
+      if (armed && swiping) pulse(10)
+    }
+  }
+
   return (
     <div className="exercise-label" data-drop="exercise" data-index={i} data-mode="pair">
-      {dx !== 0 && (
-        <div className="absolute inset-0 px-4 bg-red-700 flex justify-between items-center">
-          <Trash2 />
-          <Trash2 />
-        </div>
-      )}
+      <div ref={bgRef} className="exercise-delete-bg" aria-hidden="true">
+        <Trash2 size={20} />
+        <Trash2 size={20} />
+      </div>
       <div
+        ref={headRef}
         className="row exercise-heading"
-        style={{ transform: 'translateX(' + dx + 'px)' }}
         onTouchStart={(event) => {
-          origin.current = event.target.closest('button') ? null : event.touches[0]
+          if (event.target.closest('button')) {
+            state.current.active = false
+            return
+          }
+          const t = event.touches[0]
+          state.current = {
+            active: true,
+            x: t.clientX,
+            y: t.clientY,
+            dx: 0,
+            armed: false,
+            raf: state.current.raf,
+          }
         }}
         onTouchMove={(event) => {
-          if (!origin.current) return
-          const x = event.touches[0].clientX - origin.current.clientX
-          const y = event.touches[0].clientY - origin.current.clientY
-          if (Math.abs(y) > Math.abs(x) * 0.6) {
-            origin.current = null
-            setDx(0)
-          } else setDx(Math.max(-128, Math.min(x, 128)))
+          const s = state.current
+          if (!s.active) return
+          const x = event.touches[0].clientX - s.x
+          const y = event.touches[0].clientY - s.y
+          if (Math.abs(y) > Math.abs(x) * 0.65 && Math.abs(s.dx) < 12) {
+            s.active = false
+            applyOffset(0, false)
+            return
+          }
+          // Subtle rubber-band resistance past trigger threshold.
+          const abs = Math.abs(x)
+          const damped =
+            abs > SWIPE_THRESHOLD
+              ? SWIPE_THRESHOLD + (abs - SWIPE_THRESHOLD) * 0.35
+              : abs
+          s.dx = Math.sign(x) * Math.min(damped, SWIPE_MAX)
+          if (!s.raf) {
+            s.raf = requestAnimationFrame(() => {
+              s.raf = 0
+              if (state.current.active) applyOffset(state.current.dx, true)
+            })
+          }
         }}
-        onTouchCancel={() => setDx(0)}
+        onTouchCancel={() => {
+          state.current.active = false
+          applyOffset(0, false)
+        }}
         onTouchEnd={(event) => {
-          if (origin.current && Math.abs(event.changedTouches[0].clientX - origin.current.clientX) > 88)
-            menu('remove')
-          setDx(0)
-          origin.current = null
+          const s = state.current
+          if (!s.active) return
+          s.active = false
+          const rawDx = event.changedTouches[0].clientX - s.x
+          applyOffset(0, false)
+          if (Math.abs(rawDx) > SWIPE_THRESHOLD) menu('remove')
         }}
       >
         <DragHandle index={i} drop={move} kind="exercise" label={'Move ' + e.name} />
@@ -53,14 +118,14 @@ function ExerciseHeading({ e, i, letter, move, menu, pr }) {
             {e.muscle} · {e.target || '8-12'} reps
           </p>
         </div>
-        {pr && <b className="text-yellow-300 text-xs">PR</b>}
+        {pr && <b className="text-yellow-300 text-xs badge-pop">PR</b>}
         <button className="icon" aria-label={'Actions for ' + e.name} onClick={() => menu('menu')}>
           <Ellipsis />
         </button>
       </div>
     </div>
   )
-}
+})
 
 function valid(s, body) {
   return (
@@ -70,7 +135,7 @@ function valid(s, body) {
   )
 }
 
-function SetRow({ entry, j, editSet, rate }) {
+const SetRow = memo(function SetRow({ entry, j, editSet, rate }) {
   const { e, i, letter, previous, record } = entry
   const s = e.sets[j]
   if (!s) return null
@@ -92,14 +157,16 @@ function SetRow({ entry, j, editSet, rate }) {
       maxLength={field === 'weight' ? 7 : 4}
       placeholder={String(last?.[field] || '–')}
       disabled={!!s.effort}
-      onChange={(event) => editSet(i, j, { [field]: event.target.value.replace(',', '.') })}
+      onChange={(event) =>
+        editSet(i, j, { [field]: event.target.value.replace(',', '.') }, undefined, { defer: true })
+      }
     />
   )
   return (
     <div className={cn('set', s.effort ? 'done' : (s.weight || s.reps) && 'in-progress')}>
-      <span>
+      <span className="tabular">
         {best ? (
-          <span className="block text-xs leading-tight">
+          <span className="trophy-pop text-xs leading-tight">
             <Trophy className="mx-auto" size={14} color="gold" />
             {letter && String(j + 1) + letter}
           </span>
@@ -134,7 +201,7 @@ function SetRow({ entry, j, editSet, rate }) {
       </button>
     </div>
   )
-}
+})
 
 export default function ExerciseCards({
   items,
@@ -145,30 +212,55 @@ export default function ExerciseCards({
   patch,
   setDialog,
 }) {
-  const groups = new Map()
-  items.forEach((e, i) => {
-    const key = e.group || i
-    if (!groups.has(key)) groups.set(key, [])
-    const group = groups.get(key)
-    const previous = history
-      .map((s) => s.sets.filter((row) => row.name === e.name))
-      .filter((sets) => sets.length)
-    const completed = e.sets.filter((s) => s.effort)
-    group.push({
-      e,
-      i,
-      letter: e.group
-        ? (group.length >= 26 ? String.fromCharCode(64 + Math.floor(group.length / 26)) : '') +
-          String.fromCharCode(65 + (group.length % 26))
-        : '',
-      previous,
-      record: Math.max(0, ...previous.flat().map(score)),
-      pr:
-        previous.length > 0 &&
-        completed.length === e.sets.length &&
-        average(completed) > average(previous[0]),
+  // Pre-index historical sets by exercise name once per history update (O(H) instead of O(E*H) per keystroke).
+  const byExercise = useMemo(() => {
+    const map = new Map()
+    for (const session of history) {
+      const grouped = new Map()
+      for (const row of session.sets) {
+        if (!grouped.has(row.name)) grouped.set(row.name, [])
+        grouped.get(row.name).push(row)
+      }
+      for (const [name, list] of grouped) {
+        if (!map.has(name)) map.set(name, { previous: [], record: 0 })
+        const bucket = map.get(name)
+        bucket.previous.push(list)
+        for (const r of list) {
+          const val = score(r)
+          if (val > bucket.record) bucket.record = val
+        }
+      }
+    }
+    return map
+  }, [history])
+
+  const groups = useMemo(() => {
+    const result = new Map()
+    items.forEach((e, i) => {
+      const key = e.group || i
+      if (!result.has(key)) result.set(key, [])
+      const group = result.get(key)
+      const hist = byExercise.get(e.name)
+      const previous = hist ? hist.previous : []
+      const completed = e.sets.filter((s) => s.effort)
+      group.push({
+        e,
+        i,
+        letter: e.group
+          ? (group.length >= 26 ? String.fromCharCode(64 + Math.floor(group.length / 26)) : '') +
+            String.fromCharCode(65 + (group.length % 26))
+          : '',
+        previous,
+        record: hist ? hist.record : 0,
+        pr:
+          previous.length > 0 &&
+          completed.length === e.sets.length &&
+          average(completed) > average(previous[0]),
+      })
     })
-  })
+    return [...result]
+  }, [items, byExercise])
+
   function setRest(group, value) {
     patch({ items: items.map((e, i) => (group.some((x) => x.i === i) ? { ...e, rest: value } : e)) })
   }
@@ -183,7 +275,7 @@ export default function ExerciseCards({
   }
   return (
     <>
-      {[...groups].map(([key, group]) => {
+      {groups.map(([key, group]) => {
         const count = Math.max(...group.map((x) => x.e.sets.length))
         const seconds = group[0].e.rest ?? rest
         const complete = group.every((x) => x.e.sets.every((s) => s.effort))
@@ -191,14 +283,16 @@ export default function ExerciseCards({
           <div key={key}>
             <div className="drop-gap" data-drop="exercise" data-mode="before" data-index={group[0].i} />
             <section className="panel exercise-block">
-              <div className="row">
-                {group.length > 1 && <small>Superset · {group.length} exercises</small>}
-                {complete && (
-                  <span className="ml-auto rounded-full border border-green-600 text-green-300 bg-green-950 p-1">
-                    <Check size={15} />
-                  </span>
-                )}
-              </div>
+              {(group.length > 1 || complete) && (
+                <div className="row mb-1">
+                  {group.length > 1 && <small>Superset · {group.length} exercises</small>}
+                  {complete && (
+                    <span className="ml-auto rounded-full border border-green-600 text-green-300 bg-green-950 p-1 badge-pop">
+                      <Check size={15} />
+                    </span>
+                  )}
+                </div>
+              )}
               {group.map((entry) => (
                 <ExerciseHeading
                   key={entry.i}

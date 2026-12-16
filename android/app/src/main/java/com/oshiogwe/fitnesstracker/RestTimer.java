@@ -49,7 +49,7 @@ public class RestTimer extends Service {
         silence.write(new short[RATE], 0, RATE);
         silence.setLoopPoints(0, RATE, -1);
 
-        awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "vigor:rest");
+        awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "volte:rest");
         awake.setReferenceCounted(false);
     }
 
@@ -79,7 +79,7 @@ public class RestTimer extends Service {
         long seconds = (left + 999) / 1000;
         session.setMetadata(new MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, "Rest " + seconds / 60 + String.format(":%02d", seconds % 60))
-            .putString(MediaMetadata.METADATA_KEY_ARTIST, "Vigor")
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, "Volte")
             .putLong(MediaMetadata.METADATA_KEY_DURATION, (total + 999) / 1000 * 1000)
             .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, dial(seconds, (float) left / total)).build());
         // The island reads the new picture only when the notification changes.

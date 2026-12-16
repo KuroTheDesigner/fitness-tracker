@@ -2,7 +2,8 @@ import Trends from './Trends'
 import Profile from './Profile'
 import DragHandle from './DragHandle'
 import { Security } from './SignIn'
-import { useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { addWeeks, format, isSameDay } from 'date-fns'
 import {
   Check,
@@ -10,7 +11,6 @@ import {
   ChevronRight,
   Coffee,
   Dumbbell,
-  Flame,
   Play,
   Trash2,
   X,
@@ -19,66 +19,307 @@ import {
   ArrowLeft,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import ConfirmDialog from '@/components/ui/ConfirmDialog'
+import {
+  ApexPrism,
+  PinStack,
+  PlasmaV,
+  Vig01,
+  VoltHeart,
+  VoltV,
+} from '@/components/motifs/VigorMotifs'
 import VolumeTracker, { breakdown } from '@/components/progress/VolumeTracker'
 import { cn } from '@/lib/utils'
 import { score, dateOf, dayIndex, minutes, monday, streak, todaySession, volume } from './model'
 
+const pulse = (ms) => {
+  try {
+    navigator.vibrate?.(ms)
+  } catch {
+    // Ignore when unavailable
+  }
+}
+
+const DAY_SWIPE_THRESHOLD = 55
+const DAY_SWIPE_MAX = 124
+
+const DayCard = memo(function DayCard({
+  p,
+  i,
+  date,
+  logged,
+  now,
+  draft,
+  todayIndex,
+  flipped,
+  onToggle,
+  onHold,
+  onOpen,
+  onMove,
+}) {
+  const cardRef = useRef(null)
+  const bgRef = useRef(null)
+  const holdTimer = useRef(0)
+  const holdVisualTimer = useRef(0)
+  const state = useRef({ active: false, x: 0, y: 0, dx: 0, armed: false, suppressed: false, raf: 0 })
+
+  useEffect(() => {
+    const s = state.current
+    return () => {
+      clearTimeout(holdTimer.current)
+      clearTimeout(holdVisualTimer.current)
+      if (s.raf) cancelAnimationFrame(s.raf)
+    }
+  }, [])
+
+  const clearHold = () => {
+    clearTimeout(holdTimer.current)
+    clearTimeout(holdVisualTimer.current)
+    cardRef.current?.classList.remove('is-holding')
+  }
+
+  const applySwipe = (dx, swiping) => {
+    const card = cardRef.current
+    const bg = bgRef.current
+    if (!card || !bg) return
+    card.classList.toggle('is-swiping', swiping)
+    card.style.transform = dx ? `translate3d(${dx}px, 0, 0)` : ''
+    bg.classList.toggle('is-visible', swiping && Math.abs(dx) > 6)
+    const armed = Math.abs(dx) >= DAY_SWIPE_THRESHOLD
+    if (armed !== state.current.armed) {
+      state.current.armed = armed
+      bg.classList.toggle('is-armed', armed)
+      if (armed && swiping) pulse(10)
+    }
+  }
+
+  const nextActionLabel = p.active ? 'Rest day' : 'Train'
+
+  return (
+    <div className="flex gap-3 items-center">
+      <div
+        className={cn(
+          'w-9 text-center font-semibold text-xs text-zinc-400 tabular',
+          now && 'text-primary',
+        )}
+      >
+        {p.day}
+        <div className="text-lg">{format(date, 'd')}</div>
+      </div>
+      <div className="day-slot">
+        <div
+          ref={bgRef}
+          className={cn('day-underlay', p.active && 'is-rest')}
+          aria-hidden="true"
+        >
+          <span className="day-underlay-action">
+            {p.active ? <Coffee size={14} /> : <Dumbbell size={14} />}
+            <span>{nextActionLabel}</span>
+          </span>
+          <span className="day-underlay-action">
+            {p.active ? <Coffee size={14} /> : <Dumbbell size={14} />}
+            <span>{nextActionLabel}</span>
+          </span>
+        </div>
+        <div
+          ref={cardRef}
+          className={cn('day', now && 'now', !p.active && !logged && 'muted', flipped && 'is-flipped')}
+          data-day
+          data-drop="day"
+          data-index={i}
+        >
+          <button
+            className="row flex-1 text-left min-w-0"
+            onContextMenu={(e) => e.preventDefault()}
+            onTouchStart={(e) => {
+              const t = e.touches[0]
+              state.current = {
+                active: true,
+                x: t.clientX,
+                y: t.clientY,
+                dx: 0,
+                armed: false,
+                suppressed: false,
+                raf: state.current.raf,
+              }
+              holdVisualTimer.current = setTimeout(() => {
+                cardRef.current?.classList.add('is-holding')
+              }, 140)
+              holdTimer.current = setTimeout(() => {
+                state.current.active = false
+                state.current.suppressed = true
+                clearHold()
+                pulse(14)
+                onHold(p)
+              }, 550)
+            }}
+            onTouchMove={(e) => {
+              const s = state.current
+              if (!s.active) return
+              const x = e.touches[0].clientX - s.x
+              const y = e.touches[0].clientY - s.y
+              if (Math.hypot(x, y) > 9) clearHold()
+              if (Math.abs(y) > Math.abs(x) * 0.7 && Math.abs(s.dx) < 10) {
+                s.active = false
+                applySwipe(0, false)
+                return
+              }
+              if (Math.abs(x) > 10) {
+                const abs = Math.abs(x)
+                const damped =
+                  abs > DAY_SWIPE_THRESHOLD
+                    ? DAY_SWIPE_THRESHOLD + (abs - DAY_SWIPE_THRESHOLD) * 0.55
+                    : abs
+                s.dx = Math.sign(x) * Math.min(damped, DAY_SWIPE_MAX)
+                if (!s.raf) {
+                  s.raf = requestAnimationFrame(() => {
+                    s.raf = 0
+                    if (state.current.active) applySwipe(state.current.dx, true)
+                  })
+                }
+              }
+            }}
+            onTouchCancel={() => {
+              clearHold()
+              state.current.active = false
+              applySwipe(0, false)
+            }}
+            onTouchEnd={(e) => {
+              clearHold()
+              const s = state.current
+              if (!s.active) return
+              s.active = false
+              const dx = e.changedTouches[0].clientX - s.x
+              const dy = e.changedTouches[0].clientY - s.y
+              applySwipe(0, false)
+              if (Math.abs(dx) > DAY_SWIPE_THRESHOLD && Math.abs(dx) > Math.abs(dy) * 1.8) {
+                s.suppressed = true
+                onToggle(p)
+              }
+            }}
+            onClick={(event) => {
+              if (state.current.suppressed) {
+                state.current.suppressed = false
+                return
+              }
+              if (event.detail === 0 || !state.current.active) onOpen(p, logged, now)
+            }}
+          >
+            {logged ? <Check className="text-primary" /> : p.active ? <Dumbbell /> : <Coffee />}
+            <b className="flex-1">{logged ? logged.name : p.active ? p.name : 'Rest day'}</b>
+            <span className="text-xs">
+              {logged
+                ? 'Summary'
+                : !p.active
+                  ? 'Add'
+                  : now
+                    ? draft
+                      ? 'Resume'
+                      : 'Start'
+                    : i < todayIndex
+                      ? 'Not logged'
+                      : 'Preview'}
+            </span>
+          </button>
+          <DragHandle kind="day" index={i} drop={onMove} label={'Move ' + p.day} />
+        </div>
+      </div>
+    </div>
+  )
+})
+
 export function Week({ plans, personal, today, history, save, start, setDetail, dialog, setDialog }) {
-  const touch = useRef()
-  const plan = plans[dayIndex(today)]
+  const [flipped, setFlipped] = useState(null)
+  const flipTimer = useRef(0)
+  useEffect(() => () => clearTimeout(flipTimer.current), [])
+
+  const todayIdx = dayIndex(today)
+  const plan = plans[todayIdx]
   const { draft } = personal
-  const current = todaySession(history, today)
-  const setsToday = history
-    .filter((s) => isSameDay(s.completedAt, today))
-    .reduce((n, s) => n + s.completedSets, 0)
+  const current = useMemo(() => todaySession(history, today), [history, today])
+  const setsToday = useMemo(
+    () =>
+      history
+        .filter((s) => isSameDay(s.completedAt, today))
+        .reduce((n, s) => n + s.completedSets, 0),
+    [history, today],
+  )
   const featured = draft || plan
   const rest = !draft && !current && !plan.active
-  const toggle = (p) => save({ active: { ...personal.active, [p.day]: !p.active } })
   const preview = dialog?.preview
-  const hold = useRef()
-  useEffect(() => () => clearTimeout(hold.current), [])
-  const move = (a, b) => {
-    if (a === b) return
-    const next = plans.map((p, i) => ({ ...plans[i === a ? b : i === b ? a : i], day: p.day }))
-    save({
-      week: next.map(({ day, name, active }) => ({ day, name, active })),
-      plans: Object.fromEntries(next.map((p) => [p.day, p.items])),
-      active: {},
-      draft: draft ? { ...draft, day: next.find((p) => p.name === draft.name)?.day ?? draft.day } : null,
-    })
-  }
-  const open = (p, logged, now) => {
-    if (logged) setDetail(logged.id)
-    else if (now && p.active) start(p)
-    else setDialog({ preview: p, past: plans.indexOf(p) < dayIndex(today) })
-  }
+
+  const toggle = useCallback(
+    (p) => {
+      save({ active: { ...personal.active, [p.day]: !p.active } })
+      setFlipped(p.day)
+      clearTimeout(flipTimer.current)
+      flipTimer.current = setTimeout(() => setFlipped(null), 320)
+    },
+    [personal.active, save],
+  )
+
+  const move = useCallback(
+    (a, b) => {
+      if (a === b) return
+      const next = plans.map((p, i) => ({ ...plans[i === a ? b : i === b ? a : i], day: p.day }))
+      save({
+        week: next.map(({ day, name, active }) => ({ day, name, active })),
+        plans: Object.fromEntries(next.map((p) => [p.day, p.items])),
+        active: {},
+        draft: draft
+          ? { ...draft, day: next.find((p) => p.name === draft.name)?.day ?? draft.day }
+          : null,
+      })
+    },
+    [plans, draft, save],
+  )
+
+  const open = useCallback(
+    (p, logged, now) => {
+      if (logged) setDetail(logged.id)
+      else if (now && p.active) start(p)
+      else setDialog({ preview: p, past: plans.indexOf(p) < todayIdx })
+    },
+    [plans, todayIdx, setDetail, start, setDialog],
+  )
+
+  const holdDay = useCallback((p) => setDialog({ manage: p }), [setDialog])
+
+  const botState = draft ? 'active' : current ? 'pr' : rest ? 'rest' : 'idle'
+  const heroTone = rest ? 'hero-rest' : current && !draft ? 'hero-pr' : ''
+  const plannedSets = featured.items.reduce((n, i) => n + i.count, 0)
+
   return (
     <>
-      <div className="hero">
-        <div className="plate" aria-hidden="true">
-          <span>V</span>
+      <div className={cn('hero', heroTone)}>
+        <div className="hero-stage">
+          <div className="hero-copy">
+            <h1>{draft ? draft.name : current ? 'Workout complete' : rest ? 'Rest day' : plan.name}</h1>
+            <p className="mt-1">
+              {draft
+                ? 'In progress · Saved on this device'
+                : current
+                  ? setsToday + (setsToday === 1 ? ' set completed today' : ' sets completed today')
+                  : rest
+                    ? format(today, 'EEEE · d MMM')
+                    : featured.items.length + ' exercises · ' + plannedSets + ' sets'}
+            </p>
+          </div>
+          <div className="hero-motif">
+            <Vig01
+              state={botState}
+              size={112}
+              charge={current ? 1 : rest ? 0.35 : 0.72}
+              interactive
+              label="VIG-01 training companion"
+            />
+          </div>
         </div>
-        <small>{draft ? 'In progress' : format(today, 'EEEE · d MMM')}</small>
-        <h1>{draft ? draft.name : current ? 'Completed' : rest ? 'Rest day' : plan.name}</h1>
-        <p>
-          {draft
-            ? 'Saved on this phone'
-            : current
-              ? setsToday + (setsToday === 1 ? ' set logged' : ' sets logged')
-              : rest
-                ? 'Take a break or train today.'
-                : featured.items.length +
-                  ' exercises · ' +
-                  featured.items.reduce((n, i) => n + i.count, 0) +
-                  ' sets'}
-        </p>
         <Button
-          className="mt-5"
+          className="mt-4"
           onClick={() => (draft ? start() : current ? setDetail(current.id) : start(plan))}
         >
           {current && !draft ? <Check /> : <Play fill="currentColor" />}
-          {draft ? 'Resume workout' : current ? 'View summary' : rest ? 'Train today' : 'Start workout'}
+          {draft ? 'Resume workout' : current ? 'View summary' : rest ? 'Train anyway' : 'Start workout'}
         </Button>
         {current && !draft && (
           <button className="block text-sm pt-3 text-primary" onClick={() => start(plan)}>
@@ -87,7 +328,7 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
         )}
       </div>
       <div className="row mt-6 mb-3">
-        <h2>This week</h2>
+        <h2>Weekly schedule</h2>
         <p>
           {format(monday(today), 'd MMM')} – {format(dateOf(today, 6), 'd MMM')}
         </p>
@@ -98,82 +339,24 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
           const logged = todaySession(history, date)
           const now = isSameDay(date, today)
           return (
-            <div className="flex gap-3 items-center" key={p.day}>
-              <div
-                className={cn(
-                  'w-9 text-center font-semibold text-xs text-zinc-400',
-                  now && 'text-primary',
-                )}
-              >
-                {p.day}
-                <div className="text-lg">{format(date, 'd')}</div>
-              </div>
-              <div
-                className={cn('day', now && 'now', !p.active && !logged && 'muted')}
-                key={String(p.active)}
-                data-day
-                data-drop="day"
-                data-index={i}
-              >
-                <button
-                  className="row flex-1 text-left min-w-0"
-                  onContextMenu={(e) => e.preventDefault()}
-                  onTouchStart={(e) => {
-                    touch.current = e.touches[0]
-                    hold.current = setTimeout(() => {
-                      touch.current = null
-                      setDialog({ manage: p })
-                    }, 550)
-                  }}
-                  onTouchMove={(e) => {
-                    const t = touch.current
-                    if (
-                      t &&
-                      Math.hypot(e.touches[0].clientX - t.clientX, e.touches[0].clientY - t.clientY) > 9
-                    )
-                      clearTimeout(hold.current)
-                  }}
-                  onTouchCancel={() => clearTimeout(hold.current)}
-                  onTouchEnd={(e) => {
-                    clearTimeout(hold.current)
-                    if (!touch.current) return
-                    const dx = e.changedTouches[0].clientX - touch.current.clientX
-                    const dy = e.changedTouches[0].clientY - touch.current.clientY
-                    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 2) {
-                      touch.current = null
-                      toggle(p)
-                    }
-                  }}
-                  onClick={(event) => {
-                    if (event.detail === 0 || touch.current) open(p, logged, now)
-                  }}
-                >
-                  {logged ? <Check className="text-primary" /> : p.active ? <Dumbbell /> : <Coffee />}
-                  <b className="flex-1">{logged ? logged.name : p.active ? p.name : 'Rest day'}</b>
-                  <span className="text-xs">
-                    {logged
-                      ? 'Summary'
-                      : !p.active
-                        ? 'Add'
-                        : now
-                          ? draft
-                            ? 'Resume'
-                            : 'Start'
-                          : i < dayIndex(today)
-                            ? 'Not logged'
-                            : 'Preview'}
-                  </span>
-                </button>
-                <DragHandle kind="day" index={i} drop={move} label={'Move ' + p.day} />
-              </div>
-            </div>
+            <DayCard
+              key={p.day}
+              p={p}
+              i={i}
+              date={date}
+              logged={logged}
+              now={now}
+              draft={draft}
+              todayIndex={todayIdx}
+              flipped={flipped === p.day}
+              onToggle={toggle}
+              onHold={holdDay}
+              onOpen={open}
+              onMove={move}
+            />
           )
         })}
       </div>
-      <p className="mt-4">
-        Swipe a day to switch between training and rest. Drag the grip to trade days. Hold a card to edit
-        the schedule.
-      </p>
       {dialog?.manage && (
         <Sheet title={dialog.manage.day + ' · Weekly schedule'} close={() => setDialog(null)}>
           <p>
@@ -227,14 +410,14 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
           {preview.items.map((e, i) => (
             <button
               key={i}
-              className="row w-full py-2 text-left"
+              className="row w-full py-2 text-left panel-tap"
               onClick={() => setDialog({ guide: e, from: dialog })}
             >
               <b className="flex-1">{e.name}</b>
-              <p>
+              <p className="tabular">
                 {e.count} × {e.target || '8-12'}
               </p>
-              <ChevronRight size={16} />
+              <ChevronRight size={16} className="chev" />
             </button>
           ))}
           <Button
@@ -263,23 +446,97 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
 }
 
 export function Sheet({ title, close, children }) {
-  return (
-    <div className="shade" role="dialog" aria-label={title} onClick={close}>
-      <section className="sheet space-y-3" onClick={(e) => e.stopPropagation()}>
-        <div className="row">
-          <h2>{title}</h2>
-          <button className="icon" aria-label="Close" onClick={close}>
-            <X />
-          </button>
+  const [closing, setClosing] = useState(false)
+  const sheetRef = useRef(null)
+  const timerRef = useRef(0)
+  const drag = useRef({ active: false, startY: 0, dy: 0, raf: 0 })
+
+  useEffect(() => {
+    const d = drag.current
+    return () => {
+      clearTimeout(timerRef.current)
+      if (d.raf) cancelAnimationFrame(d.raf)
+    }
+  }, [])
+
+  const finishClose = useCallback(() => {
+    if (closing) return
+    setClosing(true)
+    timerRef.current = setTimeout(() => close(), 175)
+  }, [closing, close])
+
+  const applyDrag = (dy, dragging) => {
+    const el = sheetRef.current
+    if (!el) return
+    el.classList.toggle('is-dragging', dragging)
+    el.style.transform = dy > 0 ? `translate3d(0, ${dy}px, 0)` : ''
+  }
+
+  return createPortal(
+    <div
+      className={cn('shade', closing && 'is-closing')}
+      role="dialog"
+      aria-label={title}
+      onClick={finishClose}
+    >
+      <section
+        ref={sheetRef}
+        className="sheet space-y-3"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          className="sheet-handle-zone"
+          onTouchStart={(e) => {
+            if (closing) return
+            drag.current = { active: true, startY: e.touches[0].clientY, dy: 0, raf: drag.current.raf }
+          }}
+          onTouchMove={(e) => {
+            const d = drag.current
+            if (!d.active) return
+            d.dy = Math.max(0, e.touches[0].clientY - d.startY)
+            if (!d.raf) {
+              d.raf = requestAnimationFrame(() => {
+                d.raf = 0
+                if (drag.current.active) applyDrag(drag.current.dy, true)
+              })
+            }
+          }}
+          onTouchCancel={() => {
+            drag.current.active = false
+            applyDrag(0, false)
+          }}
+          onTouchEnd={() => {
+            const d = drag.current
+            if (!d.active) return
+            d.active = false
+            if (d.dy > 84) {
+              applyDrag(0, false)
+              finishClose()
+            } else {
+              applyDrag(0, false)
+            }
+          }}
+        >
+          <div className="sheet-pill" aria-hidden="true" />
+          <div className="row">
+            <h2>{title}</h2>
+            <button className="icon" aria-label="Close" onClick={finishClose}>
+              <X />
+            </button>
+          </div>
         </div>
         {children}
       </section>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
 export function Guide({ exercise, history, close }) {
-  const past = history.filter((s) => s.sets.some((row) => row.name === exercise.name))
+  const past = useMemo(
+    () => history.filter((s) => s.sets.some((row) => row.name === exercise.name)),
+    [history, exercise.name],
+  )
   return (
     <Sheet title={exercise.name} close={close}>
       <small>
@@ -309,7 +566,7 @@ export function Guide({ exercise, history, close }) {
           {s.sets
             .filter((row) => row.name === exercise.name)
             .map((r, i) => (
-              <div className="row py-1" key={i}>
+              <div className="row py-1 tabular" key={i}>
                 <span>Set {r.number}</span>
                 <span>
                   {r.weight ? r.weight + ' kg × ' : ''}
@@ -325,17 +582,21 @@ export function Guide({ exercise, history, close }) {
 }
 
 function Muscles({ title, sets }) {
-  const totals = [...breakdown([{ sets }])].sort((a, b) => b[1].volume - a[1].volume)
-  const sum = totals.reduce((n, [, g]) => n + g.volume, 0)
-  // Assign the leftover points to the largest fractions so the display totals 100%.
-  const raw = totals.map(([, g]) => (g.volume / sum) * 100)
-  const shares = raw.map(Math.floor)
-  const remainder = 100 - shares.reduce((a, b) => a + b, 0)
-  raw
-    .map((n, i) => ({ i, fraction: n - shares[i] }))
-    .sort((a, b) => b.fraction - a.fraction)
-    .slice(0, remainder)
-    .forEach(({ i }) => shares[i]++)
+  const { totals, sum, shares } = useMemo(() => {
+    const list = [...breakdown([{ sets }])].sort((a, b) => b[1].volume - a[1].volume)
+    const total = list.reduce((n, [, g]) => n + g.volume, 0)
+    // Assign the leftover points to the largest fractions so the display totals 100%.
+    const raw = list.map(([, g]) => (total ? (g.volume / total) * 100 : 0))
+    const rounded = raw.map(Math.floor)
+    const remainder = list.length ? 100 - rounded.reduce((a, b) => a + b, 0) : 0
+    raw
+      .map((n, i) => ({ i, fraction: n - rounded[i] }))
+      .sort((a, b) => b.fraction - a.fraction)
+      .slice(0, remainder)
+      .forEach(({ i }) => rounded[i]++)
+    return { totals: list, sum: total, shares: rounded }
+  }, [sets])
+
   return (
     <div className="panel my-3">
       {title && <small>{title}</small>}
@@ -343,153 +604,208 @@ function Muscles({ title, sets }) {
         <div key={name} className="row py-1">
           <span className="w-24">{name}</span>
           <div className="track flex-1 !mt-0">
-            <div style={{ width: (g.volume / sum) * 100 + '%' }} />
+            <div style={{ '--progress': sum ? g.volume / sum : 0 }} />
           </div>
-          <span className="w-10 text-right">{shares[i]}%</span>
+          <span className="w-10 text-right tabular">{shares[i]}%</span>
         </div>
       ))}
     </div>
   )
 }
 
-function Stats({ sessions }) {
-  const sets = sessions.flatMap((s) => s.sets)
+const Stats = memo(function Stats({ sessions }) {
+  const { workouts, totalSets, totalKg } = useMemo(() => {
+    const sets = sessions.flatMap((s) => s.sets)
+    return {
+      workouts: sessions.length,
+      totalSets: sessions.reduce((n, s) => n + s.completedSets, 0),
+      totalKg: Math.round(volume(sets)).toLocaleString(),
+    }
+  }, [sessions])
+
   return (
     <div className="stats">
       {[
-        [sessions.length, 'Workouts'],
-        [sessions.reduce((n, s) => n + s.completedSets, 0), 'Sets'],
-        [Math.round(volume(sets)).toLocaleString(), 'Kg lifted'],
+        [workouts, 'Sessions'],
+        [totalSets, 'Sets'],
+        [totalKg, 'Kg moved'],
       ].map(([n, label]) => (
         <div key={label}>
           <strong>{n}</strong>
-          <p>{n === 1 && label !== 'Kg lifted' ? label.slice(0, -1) : label}</p>
+          <p>{n === 1 && label !== 'Kg moved' ? label.slice(0, -1) : label}</p>
         </div>
       ))}
     </div>
   )
-}
+})
 
 export function Overview({ history, today, setDetail, setTab, plans, personal, start }) {
-  const week = history.filter((s) => s.completedAt >= monday(today))
-  const current = todaySession(history, today)
-  const day = dayIndex(today)
-  const next = Array.from({ length: 7 }, (_, i) => i + Number(!!current)).find(
-    (i) => plans[(day + i) % 7].active,
-  )
-  const upcoming = next == null ? null : plans[(day + next) % 7]
+  const summary = useMemo(() => {
+    const weekStart = monday(today)
+    const week = history.filter((s) => s.completedAt >= weekStart)
+    const current = todaySession(history, today)
+    const day = dayIndex(today)
+    const next = Array.from({ length: 7 }, (_, i) => i + Number(!!current)).find(
+      (i) => plans[(day + i) % 7].active,
+    )
+    const upcoming = next == null ? null : plans[(day + next) % 7]
+    const done = new Set(week.map((s) => dayIndex(s.completedAt))).size
+    const goal = plans.filter((p) => p.active).length
+    const milestone = history.find((s) => s.sets.some((row) => row.pr))
+    const record = milestone?.sets.find((row) => row.pr)
+    const run = streak(history, plans, today)
+    const bests = history.flatMap((s) => s.sets).filter((row) => row.pr).length
+    return { week, next, upcoming, done, goal, milestone, record, run, bests }
+  }, [history, plans, today])
+
+  const { week, next, upcoming, done, goal, milestone, record, run, bests } = summary
   const { draft } = personal
-  const done = new Set(week.map((s) => dayIndex(s.completedAt))).size
-  const goal = plans.filter((p) => p.active).length
-  const milestone = history.find((s) => s.sets.some((row) => row.pr))
-  const record = milestone?.sets.find((row) => row.pr)
-  const run = streak(history, plans, today)
-  const bests = history.flatMap((s) => s.sets).filter((row) => row.pr).length
+  const goalMet = goal > 0 && done >= goal
+  const isRestHero = !draft && (!upcoming || next > 0)
+  const sparkState = draft ? 'active' : goalMet ? 'pr' : isRestHero ? 'rest' : 'idle'
+  const heroTone = goalMet && !draft ? 'hero-pr' : isRestHero ? 'hero-rest' : ''
+  const weekRatio = goal > 0 ? Math.min(1, done / goal) : 0
+
   return (
     <>
-      <div className="hero">
-        <div className="plate" aria-hidden="true">
-          <span>V</span>
+      <div className={cn('hero', heroTone)}>
+        <div className="hero-stage">
+          <div className="hero-copy">
+            <h1>{draft?.name || upcoming?.name || 'Rest day'}</h1>
+            <p className="mt-1">
+              {draft
+                ? 'In progress'
+                : upcoming
+                  ? (!next ? 'Today · ' : next === 1 ? 'Tomorrow · ' : upcoming.day + ' · ') +
+                    upcoming.items.length +
+                    ' exercises · ' +
+                    upcoming.items.reduce((n, e) => n + e.count, 0) +
+                    ' sets'
+                  : 'No workout scheduled'}
+            </p>
+          </div>
+          <div className="hero-motif">
+            <VoltV state={sparkState} size={114} interactive label="Volt-V companion" />
+          </div>
         </div>
-        <small>
-          {draft
-            ? 'In progress'
-            : !upcoming
-              ? 'Schedule'
-              : !next
-                ? 'Today'
-                : next === 1
-                  ? 'Tomorrow'
-                  : 'Next · ' + upcoming.day}
-        </small>
-        <h1>{draft?.name || upcoming?.name || 'Rest day'}</h1>
-        <p>
-          {draft
-            ? 'Saved on this phone'
-            : upcoming
-              ? upcoming.items.length +
-                ' exercises · ' +
-                upcoming.items.reduce((n, e) => n + e.count, 0) +
-                ' sets'
-              : 'Plan your next session.'}
-        </p>
         <Button
           className="mt-4"
           onClick={() => (draft || next === 0 ? start(upcoming) : setTab('workout'))}
         >
-          {draft ? 'Resume workout' : next === 0 ? 'Start workout' : 'Open schedule'}
+          {draft ? 'Resume workout' : next === 0 ? 'Start workout' : 'View schedule'}
           <ChevronRight />
         </Button>
       </div>
-      <div className="row mt-5">
+      <div className="row mt-6 mb-2">
         <h2>This week</h2>
-        <button className="text-primary text-sm" onClick={() => setTab('account')}>
+        <button className="text-primary text-sm font-semibold" onClick={() => setTab('account')}>
           Account ›
         </button>
       </div>
       {goal > 0 && (
-        <>
-          <p className="mt-2">
-            {done} of {goal} training days{done >= goal ? ' · Goal met' : ''}
-          </p>
-          <div className="track">
-            <div style={{ width: Math.min(100, (done / goal) * 100) + '%' }} />
+        <div className="charge-card mt-2">
+          <PinStack
+            state={goalMet ? 'pr' : done > 0 ? 'active' : 'rest'}
+            ratio={weekRatio}
+            size={68}
+            interactive
+            label="Weekly progress"
+          />
+          <div className="charge-meta">
+            <div className="row">
+              <b className="tabular text-sm">
+                {done} of {goal} workouts
+              </b>
+              <span className="text-xs font-bold text-primary tabular">
+                {Math.round(weekRatio * 100)}%
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs">
+              {goalMet ? 'Weekly goal reached' : goal - done + ' left this week'}
+            </p>
+            <div className="track !mt-2.5">
+              <div style={{ '--progress': weekRatio }} />
+            </div>
           </div>
-        </>
+        </div>
       )}
       <Stats sessions={week} />
       {history.length > 0 && (
-        <div className="row panel mb-3">
-          <span className="flex items-center gap-2">
-            <Flame size={20} className="text-primary" />
-            <b>{run}</b> day streak
-          </span>
-          <span className="flex items-center gap-2">
-            <Trophy size={20} color="gold" />
-            <b>{bests}</b> personal {bests === 1 ? 'best' : 'bests'}
-          </span>
+        <div className="momentum-strip tabular">
+          <div className="momentum-tile">
+            <PlasmaV
+              state={run >= 3 ? 'active' : run > 0 ? 'idle' : 'rest'}
+              size={38}
+              interactive
+              label="Streak"
+            />
+            <div>
+              <strong>{run}</strong>
+              <span>Day streak</span>
+            </div>
+          </div>
+          <div className="momentum-tile">
+            <ApexPrism
+              state={bests > 0 ? 'pr' : 'rest'}
+              size={38}
+              interactive
+              label="Personal bests"
+            />
+            <div>
+              <strong>{bests}</strong>
+              <span>{bests === 1 ? 'Personal best' : 'Personal bests'}</span>
+            </div>
+          </div>
         </div>
       )}
       {record && (
-        <button className="panel row w-full text-left" onClick={() => setDetail(milestone.id)}>
-          <Trophy size={22} color="gold" className="shrink-0" />
-          <div className="flex-1">
-            <small>Personal best · {format(milestone.completedAt, 'd MMM')}</small>
-            <div>
+        <button
+          className="panel panel-tap row w-full text-left"
+          style={{ borderColor: 'rgba(255, 213, 75, 0.3)' }}
+          onClick={() => setDetail(milestone.id)}
+        >
+          <ApexPrism state="pr" size={44} />
+          <div className="flex-1 min-w-0">
+            <div className="truncate">
               <b>{record.name}</b>
             </div>
-            <p>
+            <p className="tabular">
               {record.weight ? record.weight + ' kg × ' : ''}
-              {record.reps} reps
+              {record.reps} reps · PR {format(milestone.completedAt, 'd MMM')}
             </p>
           </div>
-          <ChevronRight />
+          <ChevronRight className="chev" />
         </button>
       )}
       <div className="row my-5">
-        <h2>History</h2>
-        <button className="text-primary" onClick={() => setTab('progress')}>
-          View progress
+        <h2>Recent workouts</h2>
+        <button className="text-primary text-sm font-semibold" onClick={() => setTab('progress')}>
+          Progress ›
         </button>
       </div>
       {!history.length && (
-        <div className="panel">
-          <p>Your first finished workout will appear here.</p>
-          <Button className="mt-4" onClick={() => setTab('workout')}>
-            Open schedule
-          </Button>
+        <div className="panel space-y-3">
+          <div className="flex items-center gap-3">
+            <Vig01 state="idle" size={56} interactive label="VIG-01 companion" />
+            <p>Finish your first workout to start your history.</p>
+          </div>
+          <Button onClick={() => setTab('workout')}>View schedule</Button>
         </div>
       )}
       {history.map((s) => (
-        <button className="panel row w-full mb-2 text-left" key={s.id} onClick={() => setDetail(s.id)}>
+        <button
+          className="panel panel-tap row w-full mb-2 text-left"
+          key={s.id}
+          onClick={() => setDetail(s.id)}
+        >
           <div>
             <b>{s.name}</b>
-            <p>
+            <p className="tabular">
               {format(s.completedAt, 'd MMM yyyy · HH:mm')} · {s.completedSets}{' '}
               {s.completedSets === 1 ? 'set' : 'sets'}
             </p>
           </div>
-          {s.pending ? <small>Pending</small> : <ChevronRight />}
+          {s.pending ? <small>Queued</small> : <ChevronRight className="chev" />}
         </button>
       ))}
     </>
@@ -497,15 +813,19 @@ export function Overview({ history, today, setDetail, setTab, plans, personal, s
 }
 
 function Replay({ plan, session, close }) {
-  const entries = plan
-    ? plan.items.map((e) => ({
-        ...e,
-        sets: Array.from({ length: e.count }, (_, j) => ({ number: j + 1 })),
-      }))
-    : [...new Set(session.sets.map((s) => s.name))].map((name) => ({
-        name,
-        sets: session.sets.filter((s) => s.name === name),
-      }))
+  const entries = useMemo(
+    () =>
+      plan
+        ? plan.items.map((e) => ({
+            ...e,
+            sets: Array.from({ length: e.count }, (_, j) => ({ number: j + 1 })),
+          }))
+        : [...new Set(session.sets.map((s) => s.name))].map((name) => ({
+            name,
+            sets: session.sets.filter((s) => s.name === name),
+          })),
+    [plan, session],
+  )
   return (
     <Sheet title={plan ? 'Workout preview' : 'Workout log'} close={close}>
       <p>
@@ -521,7 +841,7 @@ function Replay({ plan, session, close }) {
             <span>Effort</span>
           </div>
           {e.sets.map((s, j) => (
-            <div key={j} className="grid grid-cols-4 py-2 text-center border-b">
+            <div key={j} className="grid grid-cols-4 py-2 text-center border-b tabular">
               <span>{s.number}</span>
               <span>{s.weight || '–'}</span>
               <span>{s.reps || '–'}</span>
@@ -535,47 +855,63 @@ function Replay({ plan, session, close }) {
 }
 
 export function Details({ session, close, dialog, setDialog }) {
+  const grouped = useMemo(
+    () =>
+      [...new Set(session.sets.map((s) => s.name))].map((name) => ({
+        name,
+        sets: session.sets.filter((s) => s.name === name),
+      })),
+    [session.sets],
+  )
+  const hasPr = session.sets.some((s) => s.pr)
   return (
     <>
-      <button className="flex gap-2 items-center mb-5" onClick={close}>
+      <button className="flex gap-2 items-center mb-4 text-sm text-zinc-300" onClick={close}>
         <ArrowLeft size={18} />
         Back
       </button>
-      <small className="float-right">Completed ✓</small>
-      <small>{format(session.completedAt, 'EEE d MMM yyyy · HH:mm')}</small>
-      <h1>{session.name}</h1>
-      <p>
-        {minutes(session.duration)} elapsed ·{' '}
-        {session.pending ? 'Saved on phone, waiting to sync' : 'Saved to cloud'}
-      </p>
+      <div className={cn('hero mb-3', hasPr && 'hero-pr')}>
+        <div className="hero-stage">
+          <div className="hero-copy">
+            <h1>{session.name}</h1>
+            <p className="mt-1 tabular">
+              {format(session.completedAt, 'EEE d MMM · HH:mm')} · {minutes(session.duration)}
+            </p>
+            <p className="text-xs mt-1">
+              {session.pending ? 'Waiting to upload' : 'Saved to cloud'}
+            </p>
+          </div>
+          <div className="hero-motif">
+            <VoltHeart state={hasPr ? 'pr' : 'active'} size={86} interactive label="Workout heart" />
+          </div>
+        </div>
+      </div>
       <Stats sessions={[session]} />
       {!!session.sets.length && (
         <>
           <Button className="w-full mb-5" onClick={() => setDialog({ replay: true })}>
-            View workout
+            View workout log
           </Button>
           {dialog?.replay && <Replay session={session} close={() => setDialog(null)} />}
-          <h2>Muscle focus</h2>
+          <h2>Muscles worked</h2>
           <Muscles sets={session.sets} />
         </>
       )}
       {!session.sets.length && <p>This older workout has no linked set details.</p>}
-      {[...new Set(session.sets.map((s) => s.name))].map((name) => (
+      {grouped.map(({ name, sets }) => (
         <div className="panel mb-3" key={name}>
           <b>{name || 'Previous exercise'}</b>
-          {session.sets
-            .filter((s) => s.name === name)
-            .map((s, i) => (
-              <div key={i} className="row mt-2">
-                <p>Set {s.number}</p>
-                <span>
-                  {s.weight ? s.weight + ' kg × ' : ''}
-                  {s.reps} reps
-                </span>
-                {s.pr && <Trophy size={16} color="gold" />}
-                <small className={s.effort}>{s.effort}</small>
-              </div>
-            ))}
+          {sets.map((s, i) => (
+            <div key={i} className="row mt-2 tabular">
+              <p>Set {s.number}</p>
+              <span>
+                {s.weight ? s.weight + ' kg × ' : ''}
+                {s.reps} reps
+              </span>
+              {s.pr && <Trophy size={16} color="gold" />}
+              <small className={s.effort}>{s.effort}</small>
+            </div>
+          ))}
         </div>
       ))}
     </>
@@ -584,22 +920,47 @@ export function Details({ session, close, dialog, setDialog }) {
 
 export function Progress({ history, today, personal, save, dialog, setDialog }) {
   const [offset, setOffset] = useState(0)
-  const from = addWeeks(monday(today), offset)
-  const week = history.filter((s) => s.completedAt >= from && s.completedAt < addWeeks(from, 1))
-  const records = new Map()
-  for (const { completedAt, sets } of history)
-    for (const set of sets)
-      if (score(set) >= (records.get(set.name)?.score || 0))
-        records.set(set.name, { ...set, score: score(set), completedAt })
+  const from = useMemo(() => addWeeks(monday(today), offset), [today, offset])
+  const week = useMemo(() => {
+    const end = addWeeks(from, 1)
+    return history.filter((s) => s.completedAt >= from && s.completedAt < end)
+  }, [history, from])
+  const records = useMemo(() => {
+    const map = new Map()
+    for (const { completedAt, sets } of history)
+      for (const set of sets)
+        if (score(set) >= (map.get(set.name)?.score || 0))
+          map.set(set.name, { ...set, score: score(set), completedAt })
+    return map
+  }, [history])
+
+  const prismState = records.size > 0 && week.length > 0 ? 'pr' : week.length > 0 ? 'active' : 'rest'
+
   return (
     <>
-      <h1 className="text-4xl">Muscle map</h1>
-      <div className="row mt-3">
-        <button className="icon" onClick={() => setOffset(offset - 1)}>
+      <div className={cn('apex-header', records.size > 0 && 'has-pr')}>
+        <div className="min-w-0">
+          <h1 className="text-4xl !mt-0">Progress</h1>
+          <p className="mt-1 tabular">
+            {week.length} {week.length === 1 ? 'workout' : 'workouts'} · {records.size}{' '}
+            {records.size === 1 ? 'PR' : 'PRs'}
+          </p>
+        </div>
+        <ApexPrism state={prismState} size={82} interactive label="Progress emblem" />
+      </div>
+      <div className="row mt-4">
+        <button className="icon" aria-label="Previous week" onClick={() => setOffset((o) => o - 1)}>
           <ChevronLeft />
         </button>
-        Week of {format(from, 'd MMM yyyy')}
-        <button className="icon" disabled={!offset} onClick={() => setOffset(offset + 1)}>
+        <span key={offset} className="view-fade tabular font-semibold text-sm">
+          Week of {format(from, 'd MMM yyyy')}
+        </span>
+        <button
+          className="icon"
+          aria-label="Next week"
+          disabled={!offset}
+          onClick={() => setOffset((o) => o + 1)}
+        >
           <ChevronRight />
         </button>
       </div>
@@ -614,19 +975,14 @@ export function Progress({ history, today, personal, save, dialog, setDialog }) 
       />
       <Stats sessions={week} />
       <Trends history={history} from={from} records={records} />
-      {records.size > 0 && (
-        <>
-          <h2 className="mt-6">All-time best sets</h2>
-          <p>Highest weight × reps, or most bodyweight reps.</p>
-        </>
-      )}
+      {records.size > 0 && <h2 className="mt-6">Personal bests</h2>}
       {Array.from(records, ([name, s]) => (
         <div key={name} className="row py-3 border-b">
           <div>
             <b>{name}</b>
             <p>{format(s.completedAt, 'd MMM yyyy')}</p>
           </div>
-          <p>
+          <p className="tabular">
             {s.weight ? s.weight + ' kg × ' : ''}
             {s.reps} reps
           </p>
@@ -639,19 +995,34 @@ export function Progress({ history, today, personal, save, dialog, setDialog }) 
 export function Nutrition({ personal, save, today }) {
   const [food, setFood] = useState('')
   const [protein, setProtein] = useState('')
-  const meals = personal.meals.filter((m) => isSameDay(m.date, today))
   const grams = (list) => +list.reduce((n, m) => n + m.grams, 0).toFixed(1)
-  const byDay = Object.entries(Object.groupBy(personal.meals, (m) => format(m.date, 'EEEE d MMM')))
+  const meals = useMemo(
+    () => personal.meals.filter((m) => isSameDay(m.date, today)),
+    [personal.meals, today],
+  )
+  const byDay = useMemo(
+    () => Object.entries(Object.groupBy(personal.meals, (m) => format(m.date, 'EEEE d MMM'))),
+    [personal.meals],
+  )
+  const todayGrams = grams(meals)
+  const fuelRatio = Math.min(1, todayGrams / 150)
+  const voltFuelState = todayGrams >= 150 ? 'pr' : todayGrams >= 75 ? 'active' : todayGrams > 0 ? 'idle' : 'rest'
   return (
     <>
-      <small>Nutrition</small>
-      <h1>Food log</h1>
-      <div className="hero my-4">
-        <small>Protein today</small>
-        <h1>{grams(meals)} g</h1>
-        <p>
-          {meals.length} {meals.length === 1 ? 'entry' : 'entries'}
-        </p>
+      <h1>Nutrition</h1>
+      <div className={cn('hero my-4', todayGrams >= 150 ? 'hero-pr' : todayGrams === 0 && 'hero-rest')}>
+        <div className="hero-stage">
+          <div className="hero-copy">
+            <h1 className="tabular !mt-0">{todayGrams} g</h1>
+            <p className="tabular mt-1">
+              {meals.length} {meals.length === 1 ? 'entry' : 'entries'} today
+            </p>
+          </div>
+          <div className="hero-motif flex items-center gap-1">
+            <PinStack state={voltFuelState} ratio={fuelRatio} size={66} interactive label="Protein stack" />
+            <VoltV state={voltFuelState} size={86} interactive label="Volt-V companion" />
+          </div>
+        </div>
       </div>
       <form
         className="space-y-3"
@@ -672,11 +1043,11 @@ export function Nutrition({ personal, save, today }) {
           className="w-full"
           required
           pattern=".*\S.*"
-          title="Type a name"
+          title="Type a meal name"
           maxLength={70}
           value={food}
           onChange={(e) => setFood(e.target.value)}
-          placeholder="Meal or snack"
+          placeholder="Meal, shake, or snack"
         />
         <input
           className="w-full"
@@ -687,24 +1058,24 @@ export function Nutrition({ personal, save, today }) {
           step="0.1"
           value={protein}
           onChange={(e) => setProtein(e.target.value)}
-          placeholder="Protein in grams"
+          placeholder="Protein (g)"
         />
         <Button className="w-full">
           <Plus />
-          Add meal
+          Add entry
         </Button>
       </form>
       {byDay.map(([day, list]) => (
         <div key={day} className="mt-5">
           <div className="row">
             <h3>{isSameDay(list[0].date, today) ? 'Today' : day}</h3>
-            <p>{grams(list)} g</p>
+            <p className="tabular">{grams(list)} g</p>
           </div>
           {list.map((m) => (
-            <div className="row border-b py-3" key={m.date}>
+            <div className="row border-b py-3 row-enter" key={m.date}>
               <div>
                 <b>{m.food}</b>
-                <p>
+                <p className="tabular">
                   {format(m.date, 'HH:mm')} · {m.grams} g
                 </p>
               </div>
@@ -727,27 +1098,22 @@ export function Account({ name, username, google, personal, save, logout, dialog
   return (
     <>
       <Profile {...{ name, personal, save, dialog, setDialog, Sheet }} />
-      <div className="panel space-y-3 my-5">
-        <h2>Workout sync</h2>
+      <div className="panel space-y-3 my-4">
+        <h2>Cloud sync</h2>
         <p>
           {personal.pending.length
             ? personal.pending.length +
               (personal.pending.length === 1 ? ' workout' : ' workouts') +
-              ' waiting for upload.'
-            : 'All finished workouts are in the cloud.'}
+              ' waiting to upload.'
+            : 'All finished workouts are synced.'}
         </p>
-        <p>
-          {personal.dirty?.length
-            ? 'Your latest plan changes have not reached your account yet.'
-            : 'Your plan, targets, rest times and food log are saved to your account.'}{' '}
-          Pictures and unfinished workouts stay on this phone.
-        </p>
+        {!!personal.dirty?.length && <p>Your recent edits are waiting to sync.</p>}
         <Button variant="outline" className="w-full" onClick={() => check()}>
           Sync now
         </Button>
       </div>
       <label className="panel row">
-        Rest between sets
+        Default rest timer
         <select value={personal.rest} onChange={(e) => save({ rest: +e.target.value })}>
           {[0, 30, 60, 90, 120, 180].map((n) => (
             <option key={n} value={n}>
@@ -757,7 +1123,7 @@ export function Account({ name, username, google, personal, save, logout, dialog
         </select>
       </label>
       <Security
-        {...{ username, google, logout, dialog, setDialog }}
+        {...{ name: personal.nickname || name, username, google, logout, dialog, setDialog }}
         refresh={() => check()}
         pending={!!personal.pending.length}
       />

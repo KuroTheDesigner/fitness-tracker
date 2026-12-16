@@ -46,6 +46,7 @@ public class WorkoutSync extends Plugin {
 
     // Accepts a fingerprint or face, or the phone's own PIN when those fail.
     @PluginMethod public void unlock(PluginCall call) {
+        String title = call.getString("title", "Unlock Volte");
         getActivity().runOnUiThread(() -> new BiometricPrompt(getActivity(),
             ContextCompat.getMainExecutor(getContext()), new BiometricPrompt.AuthenticationCallback() {
                 @Override public void onAuthenticationSucceeded(BiometricPrompt.AuthenticationResult result) {
@@ -55,7 +56,7 @@ public class WorkoutSync extends Plugin {
                     call.reject(message.toString());
                 }
             }).authenticate(new BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Unlock Vigor")
+                .setTitle(title)
                 .setAllowedAuthenticators(Authenticators.BIOMETRIC_WEAK | Authenticators.DEVICE_CREDENTIAL)
                 .build()));
     }
@@ -120,7 +121,7 @@ public class WorkoutSync extends Plugin {
             getContext().startService(new Intent(getContext(), RestTimer.class).putExtra("until", call.getLong("until")));
             call.resolve();
         } catch (IllegalStateException left) {
-            call.reject("Open Vigor to start a rest.");
+            call.reject("Open Volte to start a rest.");
         }
     }
 

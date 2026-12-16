@@ -3,22 +3,70 @@ import { ConvexHttpClient } from 'convex/browser'
 import { api } from '../../convex/_generated/api'
 
 const native = registerPlugin('WorkoutSync')
-export const config = await native.configuration()
+let resolvedConfig
+try {
+  resolvedConfig = await native.configuration()
+} catch {
+  resolvedConfig = { url: 'https://offline.local', debug: true }
+}
+export const config = resolvedConfig
 const client = new ConvexHttpClient(config.url)
 const sessionKey = 'vigor.phone.session'
 const cacheKey = 'vigor.phone.snapshot'
+const lockKey = 'vigor.lock'
+const bioSessionKey = 'vigor.bio.session'
+const bioAccountKey = 'vigor.bio.account'
 const session = () => localStorage.getItem(sessionKey)
 export const cached = () => JSON.parse(localStorage.getItem(cacheKey))
 
 // Shows the fingerprint prompt. Rejects when the person cancels it.
-export const unlock = () => native.unlock()
+export const unlock = (title) => native.unlock(title ? { title } : undefined)
+
+export const biometricEnabled = () => localStorage.getItem(lockKey) === '1'
+export const biometricReady = () => biometricEnabled() && !!localStorage.getItem(bioSessionKey)
+export const biometricAccount = () => (biometricReady() ? localStorage.getItem(bioAccountKey) || '' : '')
+
+export function setBiometricSignIn(enabled, accountLabel = '') {
+  if (enabled) {
+    const token = session()
+    localStorage.setItem(lockKey, '1')
+    if (token) localStorage.setItem(bioSessionKey, token)
+    if (accountLabel) localStorage.setItem(bioAccountKey, accountLabel)
+  } else {
+    localStorage.removeItem(lockKey)
+    localStorage.removeItem(bioSessionKey)
+    localStorage.removeItem(bioAccountKey)
+  }
+}
+
+export async function signInWithBiometrics() {
+  if (!biometricReady())
+    return 'Turn on Fingerprint sign-in in Account → Security after signing in once.'
+  try {
+    await unlock('Sign in to Volte')
+  } catch {
+    return 'Fingerprint verification was cancelled.'
+  }
+  const saved = localStorage.getItem(bioSessionKey)
+  if (!saved) return 'No saved fingerprint session on this device.'
+  localStorage.setItem(sessionKey, saved)
+  return undefined
+}
 
 // Counts down in a notification and alerts at the end, even with the app closed.
 export const rest = (until) => native.rest({ until: until || 0 }).catch(() => {})
 export const onRestSkipped = (listener) => native.addListener('restSkipped', listener)
 
 function begin({ token, error }) {
-  if (token) localStorage.setItem(sessionKey, token)
+  if (token) {
+    // A fresh password or Google sign-in replaces any prior biometric enrollment until re-enabled.
+    if (localStorage.getItem(bioSessionKey) && localStorage.getItem(bioSessionKey) !== token) {
+      localStorage.removeItem(lockKey)
+      localStorage.removeItem(bioSessionKey)
+      localStorage.removeItem(bioAccountKey)
+    }
+    localStorage.setItem(sessionKey, token)
+  }
   return error
 }
 
@@ -45,10 +93,19 @@ export const setLogin = async (username, password) =>
   (await client.mutation(api.users.setLogin, { sessionToken: session(), username, password })).error
 
 export async function signOut() {
-  await client.mutation(api.users.signOutSession, { sessionToken: session() })
+  const keepBiometric = biometricEnabled()
+  const activeToken = session()
+  if (keepBiometric && activeToken) {
+    // Seal the session token for fingerprint sign-in instead of revoking it server-side.
+    localStorage.setItem(bioSessionKey, activeToken)
+  } else {
+    await client.mutation(api.users.signOutSession, { sessionToken: activeToken })
+    localStorage.removeItem(lockKey)
+    localStorage.removeItem(bioSessionKey)
+    localStorage.removeItem(bioAccountKey)
+  }
   localStorage.removeItem(sessionKey)
   localStorage.removeItem(cacheKey)
-  localStorage.removeItem('vigor.lock')
   // A provider error must not keep a revoked Vigor session open.
   await native.clearGoogle().catch(() => {})
 }
@@ -64,6 +121,11 @@ export async function refresh() {
   if (!snapshot) {
     localStorage.removeItem(sessionKey)
     localStorage.removeItem(cacheKey)
+    if (localStorage.getItem(bioSessionKey) === sessionToken) {
+      localStorage.removeItem(lockKey)
+      localStorage.removeItem(bioSessionKey)
+      localStorage.removeItem(bioAccountKey)
+    }
     return null
   }
   // Never acknowledge an upload until the cloud copy is cached.

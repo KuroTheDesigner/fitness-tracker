@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Camera, Pencil, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { ApexPrism } from '@/components/motifs/VigorMotifs'
 
 async function resize(file, kind) {
   const image = await createImageBitmap(file)
@@ -15,6 +16,7 @@ async function resize(file, kind) {
     image.close()
   }
 }
+
 export default function Profile({ name, personal, save, dialog, setDialog, Sheet }) {
   const [message, setMessage] = useState('')
   const [text, setText] = useState('')
@@ -33,9 +35,7 @@ export default function Profile({ name, personal, save, dialog, setDialog, Sheet
         style={personal.banner ? { backgroundImage: 'url(' + personal.banner + ')' } : {}}
       >
         {!personal.banner && (
-          <div className="plate">
-            <span>V</span>
-          </div>
+          <ApexPrism state="idle" size={132} interactive label="Apex Prism emblem" />
         )}
         <button
           className="icon absolute top-3 right-3"
@@ -78,13 +78,13 @@ export default function Profile({ name, personal, save, dialog, setDialog, Sheet
               if (save({ nickname: text.trim() })) close()
             }}
           >
-            Save
+            Save name
           </Button>
         </Sheet>
       )}
       {kind && (
-        <Sheet title={kind === 'photo' ? 'Profile photo' : 'Profile banner'} close={close}>
-          <p>{message || 'Pictures stay on this phone.'}</p>
+        <Sheet title={kind === 'photo' ? 'Profile photo' : 'Banner'} close={close}>
+          {message && <p>{message}</p>}
           <input
             hidden
             ref={file}
@@ -98,12 +98,12 @@ export default function Profile({ name, personal, save, dialog, setDialog, Sheet
                 const result = await resize(f, kind)
                 if (save({ [kind]: result })) close()
               } catch {
-                setMessage('Unable to open that picture. Try a JPEG or PNG.')
+                setMessage('Could not load that image. Try a JPEG or PNG.')
               }
             }}
           />
           <Button className="w-full" onClick={() => file.current.click()}>
-            {personal[kind] ? 'Change picture' : 'Choose picture'}
+            {personal[kind] ? 'Replace image' : 'Choose image'}
           </Button>
           {personal[kind] && (
             <Button
@@ -113,7 +113,7 @@ export default function Profile({ name, personal, save, dialog, setDialog, Sheet
                 if (save({ [kind]: null })) close()
               }}
             >
-              Remove picture
+              Restore default
             </Button>
           )}
         </Sheet>

@@ -1,37 +1,36 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import ExerciseCards from './ExerciseCards'
-import { ArrowLeft, ArrowUp, Check, Plus, Timer, X } from 'lucide-react'
+import { ArrowLeft, ArrowUp, Check, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import EffortRating from '@/components/workout/EffortRating'
+import { DuoCelebration, Vig01, VoltHeart } from '@/components/motifs/VigorMotifs'
 import { Guide, Sheet } from './Screens'
 import { minutes, muscles, repRanges, score } from './model'
 
-function Clock({ draft, stop }) {
+function Clock({ draft, stop, onRestChange }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 500)
     return () => clearInterval(interval)
   }, [])
   const remaining = Math.ceil((draft.restUntil - now) / 1000)
-  return remaining > 0 ? (
-    <button className="status text-primary" onClick={stop}>
-      <Timer /> Rest {minutes(remaining)} <X />
+  const resting = remaining > 0
+  useEffect(() => {
+    onRestChange?.(resting)
+  }, [resting, onRestChange])
+
+  return resting ? (
+    <button className="status rest-pill tabular" onClick={stop}>
+      <VoltHeart state="rest" size={22} />
+      Rest {minutes(remaining)}
+      <X size={14} />
     </button>
   ) : (
-    <p>{minutes(Math.max(0, Math.floor((now - draft.started) / 1000)))}</p>
-  )
-}
-
-const colors = ['#00ff66', '#ffd54b', '#ff9657', '#66d9ff']
-function Party({ done }) {
-  return (
-    <div className="party" onAnimationEnd={(e) => e.target === e.currentTarget && done()}>
-      <b>New personal best!</b>
-      {Array.from({ length: 20 }, (_, i) => (
-        <i key={i} style={{ '--angle': i * 18 + 'deg', background: colors[i % 4] }} />
-      ))}
-    </div>
+    <span className="cockpit-heart-clock">
+      <VoltHeart state="active" size={20} />
+      {minutes(Math.max(0, Math.floor((now - draft.started) / 1000)))}
+    </span>
   )
 }
 
@@ -45,18 +44,22 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
   const [filter, setFilter] = useState('')
   const badVideo = !!video && !/^https:\/\/\S+\.\S+$/.test(video)
   const query = term.trim().toLowerCase()
-  const choices = library.filter((e) => !used.includes(e.name.toLowerCase()))
-  const matches = choices
-    .filter((e) => !filter || e.muscle === filter)
-    .filter((e) => [e.name, e.muscle, e.focus].some((label) => label?.toLowerCase().includes(query)))
-  const similar = swap ? matches.filter((e) => e.name !== swap.name && e.muscle === swap.muscle) : []
-  const categories = swap
-    ? [
-        ['Recommended alternatives', similar.filter((e) => e.focus && e.focus === swap.focus)],
-        ['Other alternatives', similar.filter((e) => !e.focus || e.focus !== swap.focus)],
-        ['Other exercises', matches.filter((e) => e.muscle !== swap.muscle)],
-      ]
-    : [['', matches]]
+  const { matches, categories } = useMemo(() => {
+    const choices = library.filter((e) => !used.includes(e.name.toLowerCase()))
+    const list = choices
+      .filter((e) => !filter || e.muscle === filter)
+      .filter((e) => [e.name, e.muscle, e.focus].some((label) => label?.toLowerCase().includes(query)))
+    const similar = swap ? list.filter((e) => e.name !== swap.name && e.muscle === swap.muscle) : []
+    const cats = swap
+      ? [
+          ['Recommended alternatives', similar.filter((e) => e.focus && e.focus === swap.focus)],
+          ['Other alternatives', similar.filter((e) => !e.focus || e.focus !== swap.focus)],
+          ['Other exercises', list.filter((e) => e.muscle !== swap.muscle)],
+        ]
+      : [['', list]]
+    return { matches: list, categories: cats }
+  }, [library, used, filter, query, swap])
+
   return (
     <Sheet title={pair ? 'Create superset' : swap ? 'Swap exercise' : 'Add exercise'} close={close}>
       <input
@@ -83,7 +86,7 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
         query &&
         !muscles.some((m) => m.toLowerCase() === query) &&
         !library.some((e) => e.name.toLowerCase() === query) && (
-          <div className="panel space-y-3">
+          <div className="panel space-y-3 row-enter">
             <div className="row">
               <select value={muscle} onChange={(e) => setMuscle(e.target.value)}>
                 {muscles.map((m) => (
@@ -105,7 +108,7 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
                     aria-pressed={secondary.includes(m)}
                     className={
                       'rounded-full border px-3 py-1 text-sm ' +
-                      (secondary.includes(m) ? 'border-primary text-primary' : '')
+                      (secondary.includes(m) ? 'border-primary text-primary bg-primary/10' : '')
                     }
                     onClick={() =>
                       setSecondary(
@@ -172,7 +175,7 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
                     </p>
                   </div>
                   {pair && selected.includes(e.index) ? (
-                    <Check className="text-primary" />
+                    <Check className="text-primary badge-pop" />
                   ) : (
                     <Plus size={18} />
                   )}
@@ -200,73 +203,112 @@ export default function Training({
   const { items } = draft
   const all = items.flatMap((e) => e.sets)
   const count = all.filter((s) => s.effort).length
+  const allComplete = all.length > 0 && count === all.length
   const untouched = !all.some((s) => s.effort || s.weight || s.reps)
-  const dismiss = () => setDialog(null)
+  const dismiss = useCallback(() => setDialog(null), [setDialog])
   const [party, setParty] = useState(false)
-  const patch = (fields) => save({ draft: { ...draft, ...fields } })
-  const edit = (i, fields, extra = {}) =>
-    patch({ items: items.map((e, j) => (j === i ? { ...e, ...fields } : e)), ...extra })
-  const editSet = (i, j, fields, extra) =>
-    edit(i, { sets: items[i].sets.map((s, k) => (k === j ? { ...s, ...fields } : s)) }, extra)
+  const [resting, setResting] = useState(() => draft.restUntil > Date.now())
+  const patch = useCallback(
+    (fields, options) => save({ draft: { ...draft, ...fields } }, options),
+    [draft, save],
+  )
+  const edit = useCallback(
+    (i, fields, extra = {}, options) =>
+      patch({ items: items.map((e, j) => (j === i ? { ...e, ...fields } : e)), ...extra }, options),
+    [items, patch],
+  )
+  const editSet = useCallback(
+    (i, j, fields, extra, options) =>
+      edit(i, { sets: items[i].sets.map((s, k) => (k === j ? { ...s, ...fields } : s)) }, extra, options),
+    [items, edit],
+  )
   const index = dialog?.index
   const selected = items[index]
-  const replaceItems = (list) => {
-    const clean = list.map((e) =>
-      e.group && list.filter((x) => x.group === e.group).length === 1 ? { ...e, group: undefined } : e,
-    )
-    patch({ items: clean })
-    dismiss()
-  }
-  function join(base, others) {
-    const group = items[base].group || crypto.randomUUID()
-    const ids = new Set([base])
-    items.forEach((e, i) => {
-      if (e.group === group) ids.add(i)
-    })
-    others.forEach((i) => ids.add(i))
-    const joined = [...ids].map((i) => ({ ...items[i], group }))
-    const first = items.findIndex((e, i) => i === base || e.group === group)
-    replaceItems(items.flatMap((e, i) => (i === first ? joined : ids.has(i) ? [] : [e])))
-  }
-  function move(i, j, mode) {
-    if (mode === 'pair') {
-      if (i === j) return
-      if (!items[i].group || items[i].group !== items[j].group) return join(j, [i])
-    }
-    const next = items.slice()
-    const [moved] = next.splice(i, 1)
-    next.splice(i < j && mode !== 'pair' ? j - 1 : j, 0, {
-      ...moved,
-      group: mode === 'pair' ? items[j].group : undefined,
-    })
-    replaceItems(next)
-  }
+  const replaceItems = useCallback(
+    (list) => {
+      const clean = list.map((e) =>
+        e.group && list.filter((x) => x.group === e.group).length === 1 ? { ...e, group: undefined } : e,
+      )
+      patch({ items: clean })
+      dismiss()
+    },
+    [patch, dismiss],
+  )
+  const join = useCallback(
+    (base, others) => {
+      const group = items[base].group || crypto.randomUUID()
+      const ids = new Set([base])
+      items.forEach((e, i) => {
+        if (e.group === group) ids.add(i)
+      })
+      others.forEach((i) => ids.add(i))
+      const joined = [...ids].map((i) => ({ ...items[i], group }))
+      const first = items.findIndex((e, i) => i === base || e.group === group)
+      replaceItems(items.flatMap((e, i) => (i === first ? joined : ids.has(i) ? [] : [e])))
+    },
+    [items, replaceItems],
+  )
+  const move = useCallback(
+    (i, j, mode) => {
+      if (mode === 'pair') {
+        if (i === j) return
+        if (!items[i].group || items[i].group !== items[j].group) return join(j, [i])
+      }
+      const next = items.slice()
+      const [moved] = next.splice(i, 1)
+      next.splice(i < j && mode !== 'pair' ? j - 1 : j, 0, {
+        ...moved,
+        group: mode === 'pair' ? items[j].group : undefined,
+      })
+      replaceItems(next)
+    },
+    [items, join, replaceItems],
+  )
+  const progress = count / (all.length || 1)
+  const spotterState = allComplete ? 'pr' : resting ? 'rest' : count > 0 ? 'active' : 'idle'
   return (
     <>
-      <div className="sticky top-0 bg-[#090b0c] z-10 pt-1 pb-3">
+      <div className="training-cockpit">
         <div className="row">
           <button className="icon" onClick={close} aria-label="Save and go back">
             <ArrowLeft />
           </button>
-          <Clock draft={draft} stop={() => patch({ restUntil: 0 })} />
+          <Clock draft={draft} stop={() => patch({ restUntil: 0 })} onRestChange={setResting} />
           {untouched ? (
             <Button variant="secondary" disabled={!all.length} size="sm" onClick={savePlan}>
               Save plan
             </Button>
           ) : (
-            <Button disabled={!count} size="sm" onClick={() => setDialog({ type: 'finish' })}>
-              {count === all.length ? 'Complete ✓' : 'Finish'}
+            <Button
+              key={allComplete ? 'complete' : 'finish'}
+              className={allComplete ? 'btn-complete-ready' : ''}
+              disabled={!count}
+              size="sm"
+              onClick={() => setDialog({ type: 'finish' })}
+            >
+              {allComplete ? 'Finish ✓' : 'Finish'}
             </Button>
           )}
         </div>
-        <div className="row mt-3">
-          <h2>{draft.name}</h2>
-          <p>
-            {count} / {all.length} sets
-          </p>
-        </div>
-        <div className="track">
-          <div style={{ width: (100 * count) / (all.length || 1) + '%' }} />
+        <div className="cockpit-spotter">
+          <Vig01
+            state={spotterState}
+            size={48}
+            charge={Math.max(0.18, progress)}
+            interactive
+            label="VIG-01 live spotter"
+          />
+          <div className="flex-1 min-w-0">
+            <div className="row">
+              <h2 className="truncate">{draft.name}</h2>
+              <p className="tabular shrink-0">
+                {count} / {all.length} sets
+              </p>
+            </div>
+            <div className="track !mt-1.5">
+              <div style={{ '--progress': progress }} />
+            </div>
+          </div>
         </div>
       </div>
       <ExerciseCards
@@ -282,15 +324,10 @@ export default function Training({
         <Plus />
         Add exercise
       </Button>
-      <p className="my-4">
-        Enter {items.some((e) => !e.body) && 'kg and '}reps, then tap the check to rate effort. Tap a
-        rating to edit the set. Drag a grip onto an exercise to pair it, or into a gap to separate or
-        reorder it.{untouched && ' To change only your weekly plan, edit it here and tap Save plan.'}
-      </p>
-      <Button className="w-full" variant="ghost" onClick={() => setDialog({ type: 'discard' })}>
+      <Button className="w-full mt-4" variant="ghost" onClick={() => setDialog({ type: 'discard' })}>
         Discard workout
       </Button>
-      {party && <Party done={() => setParty(false)} />}
+      {party && <DuoCelebration done={() => setParty(false)} />}
       {dialog?.type === 'effort' && (
         <EffortRating
           exerciseName={selected.name}
@@ -430,10 +467,10 @@ export default function Training({
           all.length +
           ' sets. ' +
           (count < all.length ? 'Unrated sets won’t count. ' : '') +
-          'Your weekly plan keeps the changes you made here.'
+          'Your weekly schedule keeps the adjustments you made.'
         }
         onClose={dismiss}
-        confirmLabel="Save"
+        confirmLabel="Finish"
         onConfirm={finish}
       />
     </>

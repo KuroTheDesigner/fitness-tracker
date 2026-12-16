@@ -19,8 +19,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         resValue "string", "convex", backend
         resValue "string", "google_web_client_id", googleClientId
-        versionCode 8
-        versionName "1.5.0"
+        versionCode 10
+        versionName "2.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -39,11 +39,11 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix ".dev"
-            resValue "string", "app_name", "Vigor Dev"
+            resValue "string", "app_name", "Volte Dev"
         }
         release {
             signingConfig signingConfigs.personal
-            resValue "string", "app_name", "Vigor"
+            resValue "string", "app_name", "Volte"
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

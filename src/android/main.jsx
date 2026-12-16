@@ -1,64 +1,116 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@capacitor/app'
-import { CloudCheck, CloudOff, Dumbbell, RefreshCw } from 'lucide-react'
+import { CloudCheck, CloudOff, RefreshCw, X } from 'lucide-react'
 import '@fontsource/bebas-neue/latin-400.css'
 import '@fontsource-variable/outfit'
 import '@/index.css'
 import './phone.css'
 import BottomNav from '@/components/layout/BottomNav'
+import { PlasmaV } from '@/components/motifs/VigorMotifs'
 import { cached, config, enqueue, onRestSkipped, refresh, rest, saveState, signOut } from './sync'
 import { catalog, finishSession, historyWithPending, schedule, startSession } from './model'
 import { Overview, Week, Progress, Details, Nutrition, Account } from './Screens'
 import Training from './Training'
-import { Locked, SignIn, lockOn } from './SignIn'
+import { SignIn } from './SignIn'
 
 const tabs = ['nutrition', 'dashboard', 'workout', 'progress', 'account']
 // These settings also live in the account, so a new phone gets them back.
 const synced = ['week', 'plans', 'active', 'rest', 'targets', 'meals', 'nickname']
-const LOCK_AFTER = 5 * 60000
 
 function Tracker() {
   const [snapshot, setSnapshot] = useState(cached)
   const [state, setState] = useState('Checking')
   const [error, setError] = useState('')
-  const [tab, setTab] = useState('dashboard')
+  const [tab, setTabState] = useState('dashboard')
+  const [tabDir, setTabDir] = useState('fade')
   const [detail, setDetail] = useState(null)
   const [training, setTraining] = useState(false)
   const [dialog, setDialog] = useState(null)
-  const [today, setToday] = useState(new Date())
-  const [locked, setLocked] = useState(lockOn)
+  const [today, setToday] = useState(() => new Date())
   const [personal, setPersonal] = useState(() =>
     snapshot ? JSON.parse(localStorage.getItem('vigor.' + snapshot.userId)) : null,
   )
   const current = useRef(personal)
   const checking = useRef(false)
-  const touch = useRef()
-  const save = useCallback((patch) => {
-    const edited = Object.keys(patch).filter((key) => synced.includes(key))
-    const dirty = [...new Set([...(current.current.dirty || []), ...edited])]
-    const next = { ...current.current, dirty, ...patch }
+  const touch = useRef(null)
+  const persistTimer = useRef(0)
+
+  const setTab = useCallback((next) => {
+    setTabState((prev) => {
+      if (prev === next) return prev
+      setTabDir(tabs.indexOf(next) > tabs.indexOf(prev) ? 'right' : 'left')
+      return next
+    })
+  }, [])
+
+  const flushPersist = useCallback(() => {
+    if (!persistTimer.current) return true
+    clearTimeout(persistTimer.current)
+    persistTimer.current = 0
+    const next = current.current
+    if (!next) return true
     try {
       localStorage.setItem('vigor.' + next.userId, JSON.stringify(next))
+      return true
     } catch {
       setError('Phone storage full. Free space to keep logging.')
       return false
     }
-    current.current = next
-    setPersonal(next)
-    return true
   }, [])
+
+  const save = useCallback(
+    (patch, options) => {
+      const edited = Object.keys(patch).filter((key) => synced.includes(key))
+      const dirty = [...new Set([...(current.current.dirty || []), ...edited])]
+      const next = { ...current.current, dirty, ...patch }
+      current.current = next
+      if (options?.defer) {
+        if (persistTimer.current) clearTimeout(persistTimer.current)
+        persistTimer.current = setTimeout(() => {
+          persistTimer.current = 0
+          const latest = current.current
+          if (!latest) return
+          try {
+            localStorage.setItem('vigor.' + latest.userId, JSON.stringify(latest))
+          } catch {
+            setError('Phone storage full. Free space to keep logging.')
+          }
+        }, 180)
+        setPersonal(next)
+        return true
+      }
+      if (persistTimer.current) {
+        clearTimeout(persistTimer.current)
+        persistTimer.current = 0
+      }
+      try {
+        localStorage.setItem('vigor.' + next.userId, JSON.stringify(next))
+      } catch {
+        setError('Phone storage full. Free space to keep logging.')
+        return false
+      }
+      setPersonal(next)
+      return true
+    },
+    [],
+  )
 
   const load = useCallback(
     (data) => {
       if (!data) {
+        if (persistTimer.current) {
+          clearTimeout(persistTimer.current)
+          persistTimer.current = 0
+        }
         current.current = null
         setPersonal(null)
         setSnapshot(null)
         setTraining(false)
         setDialog(null)
         setDetail(null)
-        setTab('dashboard')
+        setTabDir('fade')
+        setTabState('dashboard')
         return
       }
       if (current.current?.userId !== data.userId) {
@@ -103,6 +155,7 @@ function Tracker() {
       checking.current = true
       if (submit) setState(navigator.onLine ? 'Checking' : 'Offline')
       try {
+        flushPersist()
         if (submit) for (const session of current.current?.pending || []) await enqueue(session)
         const edits = current.current?.dirty || []
         if (edits.length)
@@ -119,42 +172,72 @@ function Tracker() {
         checking.current = false
       }
     },
-    [load],
+    [flushPersist, load],
   )
 
   useEffect(() => {
     load(cached())
+    const syncDate = () => {
+      const now = new Date()
+      setToday((prev) => (prev.toDateString() === now.toDateString() ? prev : now))
+    }
     const resume = () => {
-      setToday(new Date())
+      syncDate()
       check()
     }
     resume()
     let ticks = 0
     const interval = setInterval(() => {
       if (document.hidden) return
-      setToday(new Date())
-      if (navigator.onLine && (current.current?.pending.length || current.current?.dirty?.length || ++ticks % 10 === 0)) check(false)
+      syncDate()
+      if (
+        navigator.onLine &&
+        (current.current?.pending.length || current.current?.dirty?.length || ++ticks % 10 === 0)
+      )
+        check(false)
     }, 6000)
     const offline = () => setState('Offline')
-    let hiddenAt = Date.now()
     const show = () => {
+      document.documentElement.classList.toggle('app-hidden', document.hidden)
       if (document.hidden) {
-        hiddenAt = Date.now()
+        flushPersist()
         return
       }
-      if (lockOn() && Date.now() - hiddenAt > LOCK_AFTER) setLocked(true)
       resume()
     }
+    const onFocusIn = (e) => {
+      if (e.target?.matches?.('input:not([type="checkbox"]),select,textarea'))
+        document.body.classList.add('input-focused')
+    }
+    const onFocusOut = () => {
+      requestAnimationFrame(() => {
+        const active = document.activeElement
+        if (!active?.matches?.('input:not([type="checkbox"]),select,textarea'))
+          document.body.classList.remove('input-focused')
+      })
+    }
     document.addEventListener('visibilitychange', show)
+    document.addEventListener('focusin', onFocusIn)
+    document.addEventListener('focusout', onFocusOut)
+    window.addEventListener('pagehide', flushPersist)
     window.addEventListener('online', resume)
     window.addEventListener('offline', offline)
     return () => {
       clearInterval(interval)
+      flushPersist()
       document.removeEventListener('visibilitychange', show)
+      document.removeEventListener('focusin', onFocusIn)
+      document.removeEventListener('focusout', onFocusOut)
+      window.removeEventListener('pagehide', flushPersist)
       window.removeEventListener('online', resume)
       window.removeEventListener('offline', offline)
     }
-  }, [load, check])
+  }, [load, check, flushPersist])
+
+  useEffect(() => {
+    document.body.classList.toggle('overlay-open', !!dialog)
+    return () => document.body.classList.remove('overlay-open')
+  }, [dialog])
 
   useEffect(() => {
     const listener = App.addListener('backButton', () => {
@@ -167,14 +250,17 @@ function Tracker() {
     return () => {
       listener.then((l) => l.remove())
     }
-  }, [dialog, detail, training, tab])
+  }, [dialog, detail, training, tab, setTab])
+
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [tab, detail, training])
+
   const restUntil = personal?.draft?.restUntil
   useEffect(() => {
     rest(restUntil)
   }, [restUntil])
+
   useEffect(() => {
     const listener = onRestSkipped(() => {
       const { draft } = current.current || {}
@@ -185,20 +271,26 @@ function Tracker() {
     }
   }, [save])
 
+  const pWeek = personal?.week
+  const pActive = personal?.active
+  const pPlans = personal?.plans
+  const pPending = personal?.pending
+  const plans = useMemo(
+    () => (pPlans ? schedule({ week: pWeek, active: pActive, plans: pPlans }) : null),
+    [pWeek, pActive, pPlans],
+  )
+  const history = useMemo(
+    () => (snapshot && pPending ? historyWithPending(snapshot, pPending) : []),
+    [snapshot, pPending],
+  )
+  const library = useMemo(
+    () => (snapshot && pPlans ? catalog(snapshot, { plans: pPlans }) : []),
+    [snapshot, pPlans],
+  )
+
   if (snapshot && !personal) return <section className="p-6">Opening workouts…</section>
-  if (!snapshot)
-    return (
-      <SignIn
-        connect={() => {
-          setLocked(false)
-          return check()
-        }}
-      />
-    )
-  if (locked) return <Locked open={() => setLocked(false)} />
-  const plans = schedule(personal)
-  const history = historyWithPending(snapshot, personal.pending)
-  const library = catalog(snapshot, personal)
+  if (!snapshot) return <SignIn connect={() => check()} />
+
   const { draft, pending } = personal
   const start = (plan) => {
     if (!draft && !save({ draft: startSession(plan) })) return
@@ -212,6 +304,7 @@ function Tracker() {
     if (save({ draft: null, plans: routine() })) setTraining(false)
   }
   const finish = async () => {
+    flushPersist()
     const session = finishSession(draft, snapshot.userId)
     const next = [...pending, session]
     // One durable local write swaps the live draft for the finished session.
@@ -234,6 +327,7 @@ function Tracker() {
       setError('Connect to the internet to sign out.')
     }
   }
+
   const props = {
     plans,
     history,
@@ -247,29 +341,48 @@ function Tracker() {
     dialog,
     setDialog,
   }
-  const pages = {
-    workout: <Week {...props} />,
-    dashboard: <Overview {...props} />,
-    progress: <Progress {...props} />,
-    nutrition: <Nutrition {...props} />,
-    account: (
-      <Account
-        {...props}
-        name={snapshot.name}
-        username={snapshot.username}
-        google={snapshot.google}
-        logout={logout}
-        check={check}
-      />
-    ),
+
+  const renderPage = () => {
+    switch (tab) {
+      case 'workout':
+        return <Week {...props} />
+      case 'progress':
+        return <Progress {...props} />
+      case 'nutrition':
+        return <Nutrition {...props} />
+      case 'account':
+        return (
+          <Account
+            {...props}
+            name={snapshot.name}
+            username={snapshot.username}
+            google={snapshot.google}
+            logout={logout}
+            check={check}
+          />
+        )
+      default:
+        return <Overview {...props} />
+    }
   }
-  const status = pending.length ? pending.length + ' pending' : state
-  const view = history.find((s) => s.id === detail)
+
+  const status = pending.length
+    ? pending.length + ' queued'
+    : state === 'Synced'
+      ? 'Synced'
+      : state === 'Checking'
+        ? 'Syncing…'
+        : state
+  const syncing = state !== 'Offline' && (!!pending.length || state === 'Checking')
+  const brandState = state === 'Offline' ? 'rest' : syncing ? 'active' : 'idle'
+  const view = detail ? history.find((s) => s.id === detail) : null
+
   return (
     <main
       className="px-4 pt-4 pb-32"
       onTouchStart={(e) => {
-        touch.current = e.touches[0]
+        if (e.touches.length !== 1) return
+        touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }
       }}
       onTouchEnd={(e) => {
         if (
@@ -278,24 +391,38 @@ function Tracker() {
           detail ||
           !touch.current ||
           e.target.closest('input,select,[data-day],[data-drag]')
-        )
+        ) {
+          touch.current = null
           return
-        const dx = e.changedTouches[0].clientX - touch.current.clientX
-        const dy = e.changedTouches[0].clientY - touch.current.clientY
-        if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2)
-          setTab(tabs[tabs.indexOf(tab) + (dx > 0 ? -1 : 1)] || tab)
+        }
+        const dx = e.changedTouches[0].clientX - touch.current.x
+        const dy = e.changedTouches[0].clientY - touch.current.y
+        const dt = Math.max(1, Date.now() - touch.current.t)
+        touch.current = null
+        // Allow quick flicks (48px) as well as deliberate swipes (65px) without hijacking scroll.
+        const threshold = dt < 240 ? 48 : 65
+        if (Math.abs(dx) > threshold && Math.abs(dx) > Math.abs(dy) * 1.8) {
+          const next = tabs[tabs.indexOf(tab) + (dx > 0 ? -1 : 1)]
+          if (next) setTab(next)
+        }
       }}
     >
       {!training && (
         <header className="flex items-center justify-between mb-4">
-          <b className="flex items-center gap-2 tracking-[.16em] text-sm">
-            <Dumbbell size={21} className="text-primary" />
-            VIGOR{config.debug && ' DEV'}
+          <b className="brand-mark">
+            <PlasmaV state={brandState} size={30} interactive label="Volte Core emblem" />
+            <span>VOLTE</span>
+            {config.debug && <span className="brand-dev">DEV</span>}
           </b>
-          <button className="status" onClick={() => check()}>
+          <button
+            className={
+              'status ' + (state === 'Offline' ? 'is-offline' : syncing ? 'is-syncing' : '')
+            }
+            onClick={() => check()}
+          >
             {state === 'Offline' ? (
               <CloudOff />
-            ) : pending.length || state === 'Checking' ? (
+            ) : syncing ? (
               <RefreshCw />
             ) : (
               <CloudCheck />
@@ -305,28 +432,33 @@ function Tracker() {
         </header>
       )}
       {error && (
-        <button
-          className="fixed z-[2000] top-4 inset-x-4 bg-red-950 rounded-xl p-4"
-          onClick={() => setError('')}
-        >
-          {error} ×
+        <button className="toast-banner" role="alert" onClick={() => setError('')}>
+          <span>{error}</span>
+          <X size={16} className="shrink-0" />
         </button>
       )}
       {training && draft ? (
-        <Training
-          {...props}
-          finish={finish}
-          savePlan={savePlan}
-          close={() => {
-            setDialog(null)
-            setTraining(false)
-          }}
-        />
+        <div key="training" className="view-stage view-up">
+          <Training
+            {...props}
+            finish={finish}
+            savePlan={savePlan}
+            close={() => {
+              flushPersist()
+              setDialog(null)
+              setTraining(false)
+            }}
+          />
+        </div>
       ) : view ? (
-        <Details dialog={dialog} setDialog={setDialog} session={view} close={() => setDetail(null)} />
+        <div key={'detail-' + view.id} className="view-stage view-push">
+          <Details dialog={dialog} setDialog={setDialog} session={view} close={() => setDetail(null)} />
+        </div>
       ) : (
         <>
-          {pages[tab]}
+          <div key={tab} className={'view-stage view-' + tabDir}>
+            {renderPage()}
+          </div>
           {!dialog && <BottomNav activeTab={tab} onTabChange={setTab} />}
         </>
       )}

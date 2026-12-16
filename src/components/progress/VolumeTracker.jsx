@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 import { format } from 'date-fns'
 import Model from 'react-body-highlighter'
 import { ChevronRight, Minus, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { cn } from '@/lib/utils'
 import { muscleCredits } from '@/utils/volumeMath'
 
 const regions = {
@@ -53,6 +54,28 @@ export function breakdown(sessions) {
   return result
 }
 
+const BodyMaps = memo(function BodyMaps({ data, onPick }) {
+  return (
+    <div className="flex my-3">
+      {['anterior', 'posterior'].map((type, i) => (
+        <div key={type} className="w-1/2 text-center">
+          <Model
+            type={type}
+            bodyColor="#495552"
+            highlightedColors={colors}
+            data={data}
+            onClick={({ muscle }) => {
+              const group = data.find((g) => g.muscles.includes(muscle))
+              if (group) onPick(group.name)
+            }}
+          />
+          <small>{i ? 'Back' : 'Front'}</small>
+        </div>
+      ))}
+    </div>
+  )
+})
+
 function Target({ muscle, save, close }) {
   const [value, setValue] = useState(muscle.target)
   const target = Number(value)
@@ -61,10 +84,10 @@ function Target({ muscle, save, close }) {
   return (
     <>
       <div className="row">
-        <h3>
+        <h3 className="tabular">
           {muscle.volume} / {muscle.target} sets
         </h3>
-        <p>
+        <p className="tabular">
           {remaining
             ? remaining + ' over target'
             : muscle.volume === muscle.target
@@ -73,7 +96,7 @@ function Target({ muscle, save, close }) {
         </p>
       </div>
       <div className="track">
-        <div style={{ width: muscle.percent + '%', background: muscle.color }} />
+        <div style={{ '--progress': muscle.percent / 100, background: muscle.color }} />
       </div>
       <div className="row">
         <b>Weekly target</b>
@@ -87,7 +110,7 @@ function Target({ muscle, save, close }) {
         </button>
         <input
           aria-label="Weekly set target"
-          className="w-16 text-center"
+          className="w-16 text-center tabular"
           inputMode="numeric"
           value={value}
           onChange={(e) => setValue(e.target.value.replace(/\D/g, '').slice(0, 3))}
@@ -119,11 +142,11 @@ function Target({ muscle, save, close }) {
             <p>
               {s.session} · {format(s.date, 'd MMM, HH:mm')}
             </p>
-            <p>
+            <p className="tabular">
               {s.credit === 1 ? 'Primary' : 'Secondary'} · {s.sets} × {s.credit}
             </p>
           </div>
-          <b className="text-primary">+{s.credit * s.sets}</b>
+          <b className="text-primary tabular">+{s.credit * s.sets}</b>
         </div>
       ))}
     </>
@@ -131,37 +154,45 @@ function Target({ muscle, save, close }) {
 }
 
 export default function VolumeTracker({ sessions, targets = {}, save, dialog, setDialog, Sheet }) {
-  const totals = breakdown(sessions)
-  const groups = [...new Set([...names, ...totals.keys()])].map((name) => {
-    const { volume, sources } = totals.get(name) || { volume: 0, sources: new Map() }
-    const target = targets[name] || 6
-    const frequency = band(volume, target)
-    return {
-      name,
-      muscles: regions[name],
-      volume,
-      target,
-      sources,
-      frequency,
-      color: colors[frequency - 1],
-      percent: Math.min(100, (100 * volume) / target),
-    }
-  })
-  const data = groups.filter((g) => g.muscles)
-  const coverage = data.filter((g) => g.volume).length
-  const progress = data.reduce((n, g) => n + g.percent, 0) / data.length
+  const [openTargets, setOpenTargets] = useState(false)
+
+  const { groups, sortedGroups, data, coverage, progress } = useMemo(() => {
+    const totals = breakdown(sessions)
+    const list = [...new Set([...names, ...totals.keys()])].map((name) => {
+      const { volume, sources } = totals.get(name) || { volume: 0, sources: new Map() }
+      const target = targets[name] || 6
+      const frequency = band(volume, target)
+      return {
+        name,
+        muscles: regions[name],
+        volume,
+        target,
+        sources,
+        frequency,
+        color: colors[frequency - 1],
+        percent: Math.min(100, (100 * volume) / target),
+      }
+    })
+    const mapped = list.filter((g) => g.muscles)
+    const cov = mapped.filter((g) => g.volume).length
+    const prog = mapped.reduce((n, g) => n + g.percent, 0) / mapped.length
+    const sorted = [...list].sort((a, b) => b.percent - a.percent)
+    return { groups: list, sortedGroups: sorted, data: mapped, coverage: cov, progress: prog }
+  }, [sessions, targets])
+
   const selected = groups.find((g) => g.name === dialog?.muscle)
-  const pick = (name) => setDialog({ muscle: name })
-  const close = () => setDialog(null)
+  const pick = useCallback((name) => setDialog({ muscle: name }), [setDialog])
+  const close = useCallback(() => setDialog(null), [setDialog])
+
   return (
     <>
       <section className="panel muscle-map">
         <div className="row">
           <div>
-            <small>Weekly volume</small>
             <h2>{Math.floor(progress)}%</h2>
+            <p>Weekly volume</p>
           </div>
-          <div className="text-right">
+          <div className="text-right tabular">
             <b>{Math.round((coverage / data.length) * 100)}% coverage</b>
             <p>
               {coverage} of {data.length} groups
@@ -172,25 +203,9 @@ export default function VolumeTracker({ sessions, targets = {}, save, dialog, se
           </div>
         </div>
         <div className="track">
-          <div style={{ width: progress + '%' }} />
+          <div style={{ '--progress': progress / 100 }} />
         </div>
-        <div className="flex my-3">
-          {['anterior', 'posterior'].map((type, i) => (
-            <div key={type} className="w-1/2 text-center">
-              <Model
-                type={type}
-                bodyColor="#495552"
-                highlightedColors={colors}
-                data={data}
-                onClick={({ muscle }) => {
-                  const group = data.find((g) => g.muscles.includes(muscle))
-                  if (group) pick(group.name)
-                }}
-              />
-              <small>{i ? 'Back' : 'Front'}</small>
-            </div>
-          ))}
-        </div>
+        <BodyMaps data={data} onPick={pick} />
         <div className="flex gap-1">
           {colors.map((c) => (
             <span key={c} className="flex-1 h-1.5 rounded-full" style={{ background: c }} />
@@ -203,9 +218,7 @@ export default function VolumeTracker({ sessions, targets = {}, save, dialog, se
           <span>Over</span>
         </div>
       </section>
-      <p className="my-3">
-        Tap a muscle to see its sets or edit its target. Secondary muscles earn half a set.
-      </p>
+      <div className="mt-4" />
       {selected && (
         <Sheet title={selected.name} close={close}>
           <Target
@@ -215,29 +228,43 @@ export default function VolumeTracker({ sessions, targets = {}, save, dialog, se
           />
         </Sheet>
       )}
-      <details className="panel mb-4">
-        <summary>All muscle targets</summary>
-        {groups
-          .sort((a, b) => b.percent - a.percent)
-          .map((g) => (
-            <button className="w-full py-3 border-b" onClick={() => pick(g.name)} key={g.name}>
-              <div className="row">
-                <b>{g.name}</b>
-                <span className="ml-auto">
-                  {g.volume} / {g.target} sets
-                </span>
-                <ChevronRight size={16} />
-              </div>
-              <div className="track">
-                <div style={{ width: g.percent + '%', background: g.color }} />
-              </div>
-            </button>
-          ))}
-        <p className="mt-3">
-          Coverage counts the muscle groups trained. Weekly volume averages progress toward each mapped
-          muscle’s goal. Extra sets cannot replace a missed goal.
-        </p>
-      </details>
+      <div className="panel mb-4">
+        <button
+          className="row w-full text-left"
+          aria-expanded={openTargets}
+          onClick={() => setOpenTargets((v) => !v)}
+        >
+          <span className="font-medium">All muscle targets</span>
+          <ChevronRight
+            size={18}
+            className={cn('accordion-chevron text-zinc-400', openTargets && 'is-open')}
+          />
+        </button>
+        <div className={cn('accordion-body', openTargets && 'is-open')}>
+          <div className="accordion-inner">
+            <div className="pt-2">
+              {sortedGroups.map((g) => (
+                <button
+                  className="w-full py-3 border-b panel-tap"
+                  onClick={() => pick(g.name)}
+                  key={g.name}
+                >
+                  <div className="row">
+                    <b>{g.name}</b>
+                    <span className="ml-auto tabular">
+                      {g.volume} / {g.target} sets
+                    </span>
+                    <ChevronRight size={16} className="chev" />
+                  </div>
+                  <div className="track">
+                    <div style={{ '--progress': g.percent / 100, background: g.color }} />
+                  </div>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
     </>
   )
 }

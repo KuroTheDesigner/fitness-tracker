@@ -188,6 +188,14 @@ Fitness Tracker V1 — UX/Product Expansion Plan (sample-screen aligned)
 ### Bottom navigation acceptance (2026-12-15)
 In isolated 360 px Chromium previews with web and phone styles, each tab selected the correct destination. Only the current icon animated, with over five seconds of rest between gestures. With reduced motion enabled, the current tab remained distinct without movement.
 
+### Volte 2.0.0 redesign, rebrand & fingerprint sign-in · 16 December 2026
+
+Rebranded **Vigor** to **Volte** (`2.0.0`, `versionCode 10`) and delivered the unified 6-motif front-end redesign (`Volt-V`, `VIG-01`, `Apex Prism`, `Volt-Heart`, `Pin Stack`, `Plasma V`), 5 distinct custom Plasma-V animated bottom navigation icons (`Nutrition` fork & knife, `Stats`, `Workout`, clean `Progress` bars, clean `Account` silhouette), redesigned Sign-In / Sign-Up screen with reactive `Volt-V` and centered borderless animated Fingerprint trigger, clean direct copy with all instructional how-to paragraphs and Cloud sync local-storage note removed, **Fingerprint sign-in** toggle in Account → Security (with 5-minute background app-lock removed), unclipped weekly schedule swipe underlay, and portaled modals fixing **Discard workout** on scrolled active workouts. Built and installed in-place as signed **Volte 2.0.0** release APK on the TECNO KL5, preserving the owner's session with zero runtime errors and zero test writes (`16/16` unit/backend tests passing). See [PRD.md](PRD.md) for full evidence and limits.
+
+### Vigor 1.6.0 acceptance · 16 December 2026
+
+Micro-animations, directional transitions, 60fps interactive swipe/drag gestures, and Android WebView runtime optimizations are installed in-place on the Tecno across both **Vigor** and **Vigor Dev** (`1.6.0`, `versionCode 9`). All five tabs, sheets, segmented controls, accordions, toggle switch, and day-card swipe interactions verified cleanly on device with zero console errors and zero test writes to the owner's account. See [PRD.md](PRD.md) for the full scope and limits.
+
 ### Vigor 1.5.0 acceptance · 16 December 2026
 
 After signing out, people should tap **Sign in with Google**, choose their account and return to Vigor. Cancelling must leave the previous link untouched.
