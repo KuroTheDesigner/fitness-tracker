@@ -121,26 +121,25 @@ export const setLogin = mutation({
   },
 })
 
-const findByGoogle = async (ctx: QueryCtx, subject: string) =>
-  (await ctx.db
-    .query('users')
-    .withIndex('by_googleSubject', (q) => q.eq('googleSubject', subject))
-    .first()) ??
-  (await ctx.db
-    .query('users')
-    .withIndex('by_webGoogleSubject', (q) => q.eq('webGoogleSubject', subject))
-    .first())
+// Convex verifies the signature, audience and issuer. Only the website uses Shoo.
+async function googleIdentity(ctx: QueryCtx, web = false) {
+  const identity = await ctx.auth.getUserIdentity()
+  if (!identity?.subject || identity.issuer !== (web ? 'https://shoo.dev' : 'https://accounts.google.com')) return
+  const field = web ? 'webGoogleSubject' : 'androidGoogleSubject'
+  const user = await ctx.db.query('users')
+    .withIndex(`by_${field}`, (q) => q.eq(field, identity.subject))
+    .unique()
+  return { identity, field, user }
+}
 
-// Convex checks the Shoo token before it fills in the identity.
 export const linkGoogle = mutation({
   args: { sessionToken: v.string(), web: v.optional(v.boolean()) },
   handler: async (ctx, { sessionToken, web }) => {
     const user = await account(ctx, sessionToken)
-    const identity = await ctx.auth.getUserIdentity()
-    if (!user || !identity) return { error: 'Sign in again.' }
-    const taken = await findByGoogle(ctx, identity.subject)
-    if (taken && taken._id !== user._id) return { error: 'Another account uses that Google account.' }
-    await ctx.db.patch(user._id, { [web ? 'webGoogleSubject' : 'googleSubject']: identity.subject })
+    const google = await googleIdentity(ctx, web)
+    if (!user || !google) return { error: 'Sign in again.' }
+    if (google.user && google.user._id !== user._id) return { error: 'Another account uses that Google account.' }
+    await ctx.db.patch(user._id, { [google.field]: google.identity.subject })
     return {}
   },
 })
@@ -148,12 +147,13 @@ export const linkGoogle = mutation({
 export const signInWithGoogle = mutation({
   args: { signUp: v.optional(v.boolean()), web: v.optional(v.boolean()) },
   handler: async (ctx, { signUp, web }) => {
-    const identity = await ctx.auth.getUserIdentity()
-    let userId = identity && (await findByGoogle(ctx, identity.subject))?._id
-    if (identity && !userId && signUp)
+    const google = await googleIdentity(ctx, web)
+    if (!google) return { error: 'Google sign-in did not finish.' }
+    let userId = google.user?._id
+    if (!userId && signUp)
       userId = await ctx.db.insert('users', {
-        name: identity.name,
-        [web ? 'webGoogleSubject' : 'googleSubject']: identity.subject,
+        name: google.identity.name,
+        [google.field]: google.identity.subject,
       })
     if (!userId) return { error: 'No account uses that Google account. Sign up, or sign in with your password and link it in Account.' }
     return { token: await issueSession(ctx, userId) }

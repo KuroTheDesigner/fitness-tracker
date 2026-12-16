@@ -5,10 +5,9 @@ def signing = new Properties()
 if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
 
 def backend = "warmhearted-hummingbird-551"
-// Shoo sends a Google sign-in back to the backend + path. Each app needs its own path.
-def signIn = { type, path ->
-    type.resValue "string", "sign_in_path", path
-    type.manifestPlaceholders = [backend: backend, signInPath: path]
+def googleClientId = providers.environmentVariable("GOOGLE_WEB_CLIENT_ID").getOrNull()
+if (!googleClientId?.endsWith(".apps.googleusercontent.com")) {
+    throw new GradleException("Set GOOGLE_WEB_CLIENT_ID to the Web client ID configured in Convex.")
 }
 
 android {
@@ -19,8 +18,9 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         resValue "string", "convex", backend
-        versionCode 7
-        versionName "1.4.1"
+        resValue "string", "google_web_client_id", googleClientId
+        versionCode 8
+        versionName "1.5.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -40,12 +40,10 @@ android {
         debug {
             applicationIdSuffix ".dev"
             resValue "string", "app_name", "Vigor Dev"
-            signIn(it, "/auth/callback")
         }
         release {
             signingConfig signingConfigs.personal
             resValue "string", "app_name", "Vigor"
-            signIn(it, "/shoo/callback")
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -61,7 +59,9 @@ repositories {
 dependencies {
     implementation "androidx.work:work-runtime:2.10.1"
     implementation "androidx.biometric:biometric:1.1.0"
-    implementation "androidx.browser:browser:1.8.0"
+    implementation "androidx.credentials:credentials:1.5.0"
+    implementation "androidx.credentials:credentials-play-services-auth:1.5.0"
+    implementation "com.google.android.libraries.identity.googleid:googleid:1.1.1"
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"

@@ -1,17 +1,20 @@
+/// <reference types="vite/client" />
 import { convexTest } from 'convex-test'
 import { expect, test } from 'vitest'
 import { api } from './_generated/api'
 import schema from './schema'
 
 const modules = import.meta.glob('./**/*.*s')
+const androidIssuer = 'https://accounts.google.com'
+const webIssuer = 'https://shoo.dev'
 const login = { username: 'Lifter', password: 'correct horse' }
 
 // Start from a phone that is already signed in, like the one this app shipped on.
 async function phone() {
   const t = convexTest(schema, modules)
   const userId = await t.run((ctx) => ctx.db.insert('users', { name: 'Test' }))
-  const google = t.withIdentity({ subject: 'google-1' })
-  await t.run((ctx) => ctx.db.patch(userId, { googleSubject: 'google-1' }))
+  const google = t.withIdentity({ issuer: androidIssuer, subject: 'google-1' })
+  await t.run((ctx) => ctx.db.patch(userId, { androidGoogleSubject: 'google-1' }))
   const { token } = await google.mutation(api.users.signInWithGoogle, {})
   return { t, google, userId, sessionToken: token! }
 }
@@ -40,7 +43,7 @@ test('ten wrong passwords lock the account, even for the right one', async () =>
 
 test('an unlinked Google account cannot sign in until it is linked', async () => {
   const { t, sessionToken } = await phone()
-  const other = t.withIdentity({ subject: 'google-2' })
+  const other = t.withIdentity({ issuer: androidIssuer, subject: 'google-2' })
   expect(await other.mutation(api.users.signInWithGoogle, {})).toHaveProperty('error')
   expect(await t.mutation(api.users.signInWithGoogle, {})).toHaveProperty('error')
   expect(await t.mutation(api.users.linkGoogle, { sessionToken })).toHaveProperty('error')
@@ -91,14 +94,14 @@ test('the website signs up an account that the app can open', async () => {
 
 test('the website and the app keep separate Google links to one account', async () => {
   const { t, google, userId, sessionToken } = await phone()
-  const web = t.withIdentity({ subject: 'google-1-on-web' })
+  const web = t.withIdentity({ issuer: webIssuer, subject: 'google-1-on-web' })
   expect(await web.mutation(api.users.signInWithGoogle, {})).toHaveProperty('error')
   expect(await web.mutation(api.users.linkGoogle, { sessionToken, web: true })).toEqual({})
   for (const client of [google, web]) {
-    const { token } = await client.mutation(api.users.signInWithGoogle, { signUp: true })
+    const { token } = await client.mutation(api.users.signInWithGoogle, { signUp: true, web: client === web })
     expect((await t.query(api.mobile.snapshot, { sessionToken: token! }))?.userId).toBe(userId)
   }
-  const stranger = t.withIdentity({ subject: 'google-3' })
+  const stranger = t.withIdentity({ issuer: webIssuer, subject: 'google-3' })
   expect(await stranger.mutation(api.users.signInWithGoogle, { signUp: true, web: true })).toHaveProperty('token')
   expect(await stranger.mutation(api.users.linkGoogle, { sessionToken, web: true })).toHaveProperty('error')
 })
@@ -106,21 +109,28 @@ test('the website and the app keep separate Google links to one account', async 
 test('Google sign-up makes one account, linked where you signed up', async () => {
   const t = convexTest(schema, modules)
   for (const web of [false, true]) {
-    const person = t.withIdentity({ subject: web ? 'on-web' : 'on-app' })
-    expect(await person.mutation(api.users.signInWithGoogle, {})).toHaveProperty('error')
+    const person = t.withIdentity({ issuer: web ? webIssuer : androidIssuer, subject: 'same-id' })
+    expect(await person.mutation(api.users.signInWithGoogle, { web })).toHaveProperty('error')
     const { token } = await person.mutation(api.users.signInWithGoogle, { signUp: true, web })
     const account = await t.query(api.mobile.snapshot, { sessionToken: token! })
     expect(account).toMatchObject({ google: !web, webGoogle: web, state: {} })
     const again = await person.mutation(api.users.signInWithGoogle, { signUp: true, web })
     expect((await t.query(api.mobile.snapshot, { sessionToken: again.token! }))?.userId).toBe(account?.userId)
-    expect(await person.mutation(api.users.signInWithGoogle, {})).toHaveProperty('token')
+    expect(await person.mutation(api.users.signInWithGoogle, { web })).toHaveProperty('token')
   }
   expect(await t.run((ctx) => ctx.db.query('users').collect())).toHaveLength(2)
 })
 
-test('the page after a Google sign-in forwards the answer to the app', async () => {
-  const t = convexTest(schema, modules)
-  const reply = await t.fetch('/shoo/callback?code=a%2Bb&state=c', { redirect: 'manual' })
-  expect(reply.status).toBe(302)
-  expect(reply.headers.get('Location')).toBe('com.oshiogwe.fitnesstracker://callback?code=a%2Bb&state=c')
+test('only the verified issuer for each platform can sign in, sign up or link', async () => {
+  const { t, sessionToken, userId } = await phone()
+  for (const [issuer, web] of [[webIssuer, false], [androidIssuer, true], ['https://example.com', false]] as const) {
+    const wrong = t.withIdentity({ issuer, subject: 'google-1' })
+    expect(await wrong.mutation(api.users.signInWithGoogle, { web, signUp: true })).toHaveProperty('error')
+    expect(await wrong.mutation(api.users.linkGoogle, { web, sessionToken })).toHaveProperty('error')
+  }
+  const other = t.withIdentity({ issuer: androidIssuer, subject: 'new' })
+  await other.mutation(api.users.signInWithGoogle, { signUp: true })
+  expect(await other.mutation(api.users.linkGoogle, { sessionToken })).toHaveProperty('error')
+  expect(await t.run((ctx) => ctx.db.get(userId))).toMatchObject({ androidGoogleSubject: 'google-1' })
+  expect(await t.run((ctx) => ctx.db.query('users').collect())).toHaveLength(2)
 })

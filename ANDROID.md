@@ -21,7 +21,9 @@ Use **Vigor** for everyday workouts. **Vigor Dev** is a second copy for trying c
 
 Keep the signing key and its password file together in a secure backup outside Git. They are in the Windows user's `.android` directory as `fitness-tracker.p12` and `fitness-tracker.properties`. Android requires the same signing key for updates. The APK contains neither file.
 
-Use JDK 21, the Android SDK including platform 35 and Node 22. In PowerShell from this checkout:
+Use JDK 21, the Android SDK including platform 35 and Node 22. Register both Android clients in one Google Cloud project using each package and its signing certificate's SHA-1. Use `com.oshiogwe.fitnesstracker.dev` for debug and `com.oshiogwe.fitnesstracker` for release. Set `GOOGLE_WEB_CLIENT_ID` on Convex before deploying and in PowerShell before building. Both need the same Web application client ID from that project. No client secret belongs in the app.
+
+In PowerShell from this checkout:
 
 ```powershell
 $env:JAVA_HOME = "$env:ProgramFiles\Android\Android Studio\jbr"
@@ -53,6 +55,6 @@ If you forget the password, set a new one from a phone that is still signed in, 
 
 ### Google sign-in
 
-Link your Google account once in Account → Sign-in. After that **Sign in with Google** works on any phone. It never creates an account; only **Sign up with Google** does. Shoo remembers the Google account you used, even after you sign out of Vigor. To pick another one, tap **Use another Google account**, choose it, close the page, then tap **Sign in with Google**. It opens [Shoo](https://docs.shoo.dev/docs) in a browser sheet over the app and needs no Google Cloud setup. Shoo is in public beta, so keep a password as well.
+Tap **Sign in with Google**, then select an account in Android. The app opens the linked Vigor account. Only **Sign up with Google** can create one. Cancelling leaves your account unchanged.
 
-Shoo knows the app by its Convex address. If that address changes, link Google again.
+To link Google to an account that uses a password, go to **Account → Sign-in → Google → Link**. The website keeps its own link.
