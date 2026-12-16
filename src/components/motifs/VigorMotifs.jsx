@@ -270,8 +270,8 @@ export const VoltV = memo(function VoltV({ state = 'idle', size = 96, interactiv
         <span className="vm-layer vm-volt-body" style={boxStyle(42, 50, 136, 120)}>
           {bodySvg}
           <svg className="vm-layer vm-volt-eyes-idle" {...cropBox(80, 92, 60, 22, 42, 50, 136, 120)} fill="none">
-            <path d="M84 95 L102 99 L98 110 L86 108 Z" fill="none" stroke="var(--m-accent)" strokeWidth="4" opacity="0.28" />
-            <path d="M136 95 L118 99 L122 110 L134 108 Z" fill="none" stroke="var(--m-accent)" strokeWidth="4" opacity="0.28" />
+            <path d="M84 95 L102 99 L98 110 L86 108 Z" fill="none" stroke="var(--m-accent)" strokeWidth="4" strokeLinejoin="round" opacity="0.28" />
+            <path d="M136 95 L118 99 L122 110 L134 108 Z" fill="none" stroke="var(--m-accent)" strokeWidth="4" strokeLinejoin="round" opacity="0.28" />
             <path d="M84 95 L102 99 L98 110 L86 108 Z" fill="var(--m-accent-bright)" />
             <path d="M136 95 L118 99 L122 110 L134 108 Z" fill="var(--m-accent-bright)" />
           </svg>
@@ -313,7 +313,7 @@ export const Vig01 = memo(function Vig01({
       {/* Twinkling PR stars layer (cropped tight: 172x30) */}
       {isPr && (
         <svg className="vm-layer vm-bot-stars" {...cropBox(24, 48, 172, 30)} fill="none">
-          <g fill="none" stroke="var(--m-accent)" strokeWidth="4" opacity="0.28">
+          <g fill="none" stroke="var(--m-accent)" strokeWidth="4" strokeLinejoin="round" opacity="0.28">
             <path d="M40 52 L43 60 L51 62 L43 65 L40 73 L37 65 L29 62 L37 60 Z" />
             <path d="M180 52 L183 60 L191 62 L183 65 L180 73 L177 65 L169 62 L177 60 Z" />
           </g>
@@ -393,7 +393,7 @@ export const Vig01 = memo(function Vig01({
 
         {/* Pulsing antenna layer (cropped tight: 24x26) */}
         <svg className="vm-layer vm-bot-antenna" {...cropBox(98, 50, 24, 26, 60, 50, 100, 126)} fill="none">
-          <path d="M104 72 L110 56 L116 72 Z" fill="none" stroke="var(--m-accent)" strokeWidth="5.5" opacity="0.28" />
+          <path d="M104 72 L110 56 L116 72 Z" fill="none" stroke="var(--m-accent)" strokeWidth="5.5" strokeLinejoin="round" opacity="0.28" />
           <path d="M104 72 L110 56 L116 72 Z" fill="var(--m-accent)" />
         </svg>
 
@@ -739,8 +739,8 @@ export const PinStack = memo(function PinStack({
         <line x1="146" y1="28" x2="146" y2="188" stroke="#2c3834" strokeWidth="4" strokeLinecap="round" />
       </svg>
 
-      {/* Breathing central energy beam layer (cropped ultra-tight: 20x172) */}
-      <svg className="vm-layer vm-stack-beam" {...cropBox(100, 20, 20, 172)} fill="none">
+      {/* Breathing central energy beam layer (cropped ultra-tight: 20x180, padded for round caps) */}
+      <svg className="vm-layer vm-stack-beam" {...cropBox(100, 16, 20, 180)} fill="none">
         <line x1="110" y1="24" x2="110" y2="188" stroke="var(--m-accent)" strokeWidth="12" strokeLinecap="round" opacity="0.24" />
         <line x1="110" y1="24" x2="110" y2="188" stroke="var(--m-accent)" strokeWidth="5" strokeLinecap="round" />
       </svg>

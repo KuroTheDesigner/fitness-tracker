@@ -928,18 +928,6 @@ b {
   color: #ffffff;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .auth-glow-pulse,
-  .auth-beam-sweep,
-  .auth-motif-halo,
-  .auth-spark,
-  .auth-bio-aura,
-  .auth-bio-wave,
-  .auth-bio-icon {
-    animation: none !important;
-  }
-}
-
 /* Directional screen & tab transitions (backwards fill only so finished views never trap fixed modals/sticky headers) */
 .view-right {
   animation: view-from-right var(--dur-normal) var(--ease-out-expo) backwards;
