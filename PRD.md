@@ -323,7 +323,8 @@ Restored Volte 2.0.0's full multi-part character choreography, active BottomNav 
 **Measured & tested on the Tecno (`12680154BE007534`, Volte Dev `com.oshiogwe.fitnesstracker.dev`, 90Hz display):**
 - **Idle 3.5s on Stats (`dumpsys gfxinfo`):** **0.00% janky frames** (0/323 frames, ~92fps), frame percentiles (p50/p90/p95/p99) **11/14/15/18 ms** (GPU p50/p99 **2/4 ms**), **0 Missed Vsync**, **0 Slow UI thread**, **0 Slow issue draw commands** (improving over PR #10's 1.11% idle jank and pre-PR10's 89.11%).
 - **Interactive 5-tab sweep + scrolling (`dumpsys gfxinfo`):** **0.68% janky frames** (8/1178 frames), frame percentiles (p50/p90/p95/p99) **10/15/17/36 ms** (GPU p50/p99 **2/5 ms**), **0 Missed Vsync**, **2 Slow UI thread** (improving over PR #10's 2.60% interactive jank and pre-PR10's 36.50%).
-- Visually verified all 5 tabs (`Stats`, `Workout`, `Progress`, `Nutrition`, `Account`) on device with zero layer alignment drift or cropping artifacts, zero errors in `adb logcat -d -s Chromium:E WebView:E WorkoutSync:E AndroidRuntime:E`, `npm run lint` passing, and `npm test` (16/16) passing. Zero test workouts saved to live Convex; signed release APK not built or deployed.
+- Visually verified all 5 tabs (`Stats`, `Workout`, `Progress`, `Nutrition`, `Account`) on device with zero layer alignment drift or cropping artifacts, zero errors in `adb logcat -d -s Chromium:E WebView:E WorkoutSync:E AndroidRuntime:E`, `npm run lint` passing, and `npm test` (16/16) passing. Zero test workouts saved to live Convex.
+- **Signed Release Build (`Volte 2.0.1`, `versionCode 11`):** Built (`npm run android:release`) and installed in-place on the TECNO KL5 (`com.oshiogwe.fitnesstracker`). Confirmed preserved live session (`Synced`), mid-blink `Volt-V` / Plasma-V rendering, `1.00%` idle jank (`4/402` frames, p50 `11ms`, p90 `16ms`, 1 missed vsync), and zero `logcat` errors.
 
 ### Volte 2.0.0 · Android WebView Performance & Responsiveness Pass · 16 December 2026
 
