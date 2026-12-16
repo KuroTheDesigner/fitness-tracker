@@ -4,7 +4,9 @@ import Model from 'react-body-highlighter'
 import { ChevronRight, Minus, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
-import { muscleCredits } from '@/utils/volumeMath'
+import { breakdown } from '@/utils/volumeMath'
+
+export { breakdown }
 
 const regions = {
   Chest: ['chest'],
@@ -28,30 +30,6 @@ function band(volume, target) {
   if (volume > target) return 6
   if (volume === target) return 5
   return volume * 3 >= target * 2 ? 4 : volume * 3 >= target ? 3 : 2
-}
-
-export function breakdown(sessions) {
-  const result = new Map()
-  for (const session of sessions) {
-    for (const set of session.sets) {
-      for (const [muscle, credit] of muscleCredits(set.muscle, set.secondary)) {
-        if (!result.has(muscle)) result.set(muscle, { volume: 0, sources: new Map() })
-        const group = result.get(muscle)
-        const key = session.id + '-' + set.name
-        const source = group.sources.get(key) || {
-          name: set.name,
-          session: session.name,
-          date: session.completedAt,
-          credit,
-          sets: 0,
-        }
-        source.sets++
-        group.sources.set(key, source)
-        group.volume += credit
-      }
-    }
-  }
-  return result
 }
 
 const BodyMaps = memo(function BodyMaps({ data, onPick }) {

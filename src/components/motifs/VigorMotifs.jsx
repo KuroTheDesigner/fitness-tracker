@@ -10,7 +10,7 @@ const tapVibrate = () => {
   }
 }
 
-function MotifShell({ state = 'idle', size = 84, interactive = false, label, className, children }) {
+function MotifShell({ motif, state = 'idle', size = 84, interactive = false, label, className, children }) {
   const [pulsing, setPulsing] = useState(false)
   const trigger = useCallback(() => {
     if (!interactive) return
@@ -22,6 +22,7 @@ function MotifShell({ state = 'idle', size = 84, interactive = false, label, cla
   return (
     <span
       className={cn('vm-host', pulsing && 'is-pulsing', className)}
+      data-motif={motif}
       data-state={state}
       data-interactive={interactive ? 'true' : undefined}
       style={{ width: size, height: size }}
@@ -55,10 +56,20 @@ function MotifShell({ state = 'idle', size = 84, interactive = false, label, cla
  */
 export const VoltV = memo(function VoltV({ state = 'idle', size = 96, interactive = false, className, label }) {
   const p = useId().replace(/:/g, '')
+  const isActive = state === 'active' || state === 'max'
+  const isRest = state === 'rest'
+  const isPr = state === 'pr'
+  const isIdle = !isActive && !isRest && !isPr
+
   return (
-    <MotifShell state={state} size={size} interactive={interactive} className={className} label={label}>
+    <MotifShell motif="volt" state={state} size={size} interactive={interactive} className={className} label={label}>
       <svg className="vm-svg" viewBox="0 0 220 220" fill="none">
         <defs>
+          <radialGradient id={`${p}au`} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0.24" />
+            <stop offset="58%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0.06" />
+            <stop offset="100%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0" />
+          </radialGradient>
           <linearGradient id={`${p}wL`} x1="15%" y1="10%" x2="85%" y2="90%">
             <stop offset="0%" style={{ stopColor: 'var(--m-accent-bright)' }} />
             <stop offset="45%" style={{ stopColor: 'var(--m-accent)' }} />
@@ -72,18 +83,20 @@ export const VoltV = memo(function VoltV({ state = 'idle', size = 96, interactiv
             <stop offset="0%" stopColor="#0e1614" />
             <stop offset="100%" stopColor="#050807" />
           </linearGradient>
-          <filter id={`${p}gl`} x="-35%" y="-35%" width="170%" height="170%">
-            <feGaussianBlur stdDeviation="4.5" result="b" />
-            <feMerge>
-              <feMergeNode in="b" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
         </defs>
 
+        <circle cx="110" cy="108" r="82" fill={`url(#${p}au)`} />
         <ellipse cx="110" cy="192" rx="34" ry="6" fill="var(--m-accent)" opacity="0.18" />
 
-        <g className="vm-volt-thruster" filter={`url(#${p}gl)`}>
+        <g className="vm-volt-thruster">
+          <path
+            d="M97 166 L110 177 L123 166"
+            stroke="var(--m-accent)"
+            strokeWidth="7.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            opacity="0.22"
+          />
           <path
             d="M97 166 L110 177 L123 166"
             stroke="var(--m-accent)"
@@ -97,41 +110,46 @@ export const VoltV = memo(function VoltV({ state = 'idle', size = 96, interactiv
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
-            opacity="0.7"
+            opacity="0.78"
           />
         </g>
 
-        <g className="vm-volt-crown" filter={`url(#${p}gl)`}>
-          <path
-            d="M84 48 L92 28 L110 38 L128 28 L136 48 Z"
-            fill="var(--m-accent)"
+        {isPr && (
+          <g className="vm-volt-crown">
+            <path
+              d="M84 48 L92 28 L110 38 L128 28 L136 48 Z"
+              fill="var(--m-accent)"
+              stroke="var(--m-accent-bright)"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+          </g>
+        )}
+
+        {(isActive || isPr) && (
+          <g
+            className="vm-volt-sparks"
             stroke="var(--m-accent-bright)"
-            strokeWidth="1.5"
+            strokeWidth="2.5"
+            strokeLinecap="round"
             strokeLinejoin="round"
-          />
-        </g>
+          >
+            <path d="M36 74 L48 80 L41 90 L55 96" />
+            <path d="M184 74 L172 80 L179 90 L165 96" />
+            <path d="M110 26 L110 38" />
+          </g>
+        )}
 
-        <g
-          className="vm-volt-sparks"
-          stroke="var(--m-accent-bright)"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          filter={`url(#${p}gl)`}
-        >
-          <path d="M36 74 L48 80 L41 90 L55 96" />
-          <path d="M184 74 L172 80 L179 90 L165 96" />
-          <path d="M110 26 L110 38" />
-        </g>
-
-        <g className="vm-volt-zzz" fill="var(--m-accent-bright)" fontFamily="sans-serif" fontWeight="800">
-          <text x="150" y="64" fontSize="16">
-            Z
-          </text>
-          <text x="166" y="48" fontSize="12" opacity="0.75">
-            z
-          </text>
-        </g>
+        {isRest && (
+          <g className="vm-volt-zzz" fill="var(--m-accent-bright)" fontFamily="sans-serif" fontWeight="800">
+            <text x="150" y="64" fontSize="16">
+              Z
+            </text>
+            <text x="166" y="48" fontSize="12" opacity="0.75">
+              z
+            </text>
+          </g>
+        )}
 
         <g className="vm-volt-body">
           <path
@@ -140,7 +158,6 @@ export const VoltV = memo(function VoltV({ state = 'idle', size = 96, interactiv
             stroke="var(--m-accent-bright)"
             strokeWidth="1.6"
             strokeLinejoin="round"
-            filter={`url(#${p}gl)`}
           />
           <path
             d="M110 120 L138 54 L174 64 L126 154 C121 162 115 164 110 164 Z"
@@ -161,28 +178,35 @@ export const VoltV = memo(function VoltV({ state = 'idle', size = 96, interactiv
           />
           <path d="M76 82 L116 82 L94 102 L72 95 Z" fill="#ffffff" opacity="0.06" />
 
-          <g className="vm-volt-eyes-idle" filter={`url(#${p}gl)`}>
-            <path d="M84 95 L102 99 L98 110 L86 108 Z" fill="var(--m-accent-bright)" />
-            <path d="M136 95 L118 99 L122 110 L134 108 Z" fill="var(--m-accent-bright)" />
-          </g>
-          <g className="vm-volt-eyes-active" filter={`url(#${p}gl)`}>
-            <path d="M82 92 L104 103 L86 109 Z" fill="var(--m-accent-bright)" />
-            <path d="M138 92 L116 103 L134 109 Z" fill="var(--m-accent-bright)" />
-          </g>
-          <g
-            className="vm-volt-eyes-rest"
-            stroke="var(--m-accent-bright)"
-            strokeWidth="3.2"
-            strokeLinecap="round"
-            filter={`url(#${p}gl)`}
-          >
-            <path d="M85 103 Q94 111 103 103" />
-            <path d="M117 103 Q126 111 135 103" />
-          </g>
-          <g className="vm-volt-eyes-pr" fill="var(--m-accent-bright)" filter={`url(#${p}gl)`}>
-            <path d="M93 91 L96 99 L104 101 L96 104 L93 112 L90 104 L82 101 L90 99 Z" />
-            <path d="M127 91 L130 99 L138 101 L130 104 L127 112 L124 104 L116 101 L124 99 Z" />
-          </g>
+          {isIdle && (
+            <g className="vm-volt-eyes-idle">
+              <path d="M84 95 L102 99 L98 110 L86 108 Z" fill="var(--m-accent-bright)" />
+              <path d="M136 95 L118 99 L122 110 L134 108 Z" fill="var(--m-accent-bright)" />
+            </g>
+          )}
+          {isActive && (
+            <g className="vm-volt-eyes-active">
+              <path d="M82 92 L104 103 L86 109 Z" fill="var(--m-accent-bright)" />
+              <path d="M138 92 L116 103 L134 109 Z" fill="var(--m-accent-bright)" />
+            </g>
+          )}
+          {isRest && (
+            <g
+              className="vm-volt-eyes-rest"
+              stroke="var(--m-accent-bright)"
+              strokeWidth="3.2"
+              strokeLinecap="round"
+            >
+              <path d="M85 103 Q94 111 103 103" />
+              <path d="M117 103 Q126 111 135 103" />
+            </g>
+          )}
+          {isPr && (
+            <g className="vm-volt-eyes-pr" fill="var(--m-accent-bright)">
+              <path d="M93 91 L96 99 L104 101 L96 104 L93 112 L90 104 L82 101 L90 99 Z" />
+              <path d="M127 91 L130 99 L138 101 L130 104 L127 112 L124 104 L116 101 L124 99 Z" />
+            </g>
+          )}
         </g>
       </svg>
     </MotifShell>
@@ -202,33 +226,39 @@ export const Vig01 = memo(function Vig01({
 }) {
   const p = useId().replace(/:/g, '')
   const barWidth = Math.max(6, Math.min(40, Math.round(40 * Math.max(0, Math.min(1, charge)))))
+  const isActive = state === 'active' || state === 'max'
+  const isRest = state === 'rest'
+  const isPr = state === 'pr'
+  const isIdle = !isActive && !isRest && !isPr
+
   return (
-    <MotifShell state={state} size={size} interactive={interactive} className={className} label={label}>
+    <MotifShell motif="bot" state={state} size={size} interactive={interactive} className={className} label={label}>
       <svg className="vm-svg" viewBox="0 0 220 220" fill="none">
         <defs>
+          <radialGradient id={`${p}au`} cx="50%" cy="52%" r="50%">
+            <stop offset="0%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0.2" />
+            <stop offset="60%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0.04" />
+            <stop offset="100%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0" />
+          </radialGradient>
           <linearGradient id={`${p}ch`} x1="15%" y1="10%" x2="85%" y2="90%">
             <stop offset="0%" stopColor="#2c3734" />
             <stop offset="50%" stopColor="#171e1c" />
             <stop offset="100%" stopColor="#0c100f" />
           </linearGradient>
-          <filter id={`${p}gl`} x="-35%" y="-35%" width="170%" height="170%">
-            <feGaussianBlur stdDeviation="4" result="b" />
-            <feMerge>
-              <feMergeNode in="b" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
         </defs>
 
+        <circle cx="110" cy="112" r="78" fill={`url(#${p}au)`} />
         <ellipse cx="110" cy="190" rx="38" ry="6" fill="var(--m-accent)" opacity="0.16" />
 
-        <g className="vm-bot-stars" fill="var(--m-accent-bright)" filter={`url(#${p}gl)`}>
-          <path d="M40 52 L43 60 L51 62 L43 65 L40 73 L37 65 L29 62 L37 60 Z" />
-          <path d="M180 52 L183 60 L191 62 L183 65 L180 73 L177 65 L169 62 L177 60 Z" />
-        </g>
+        {isPr && (
+          <g className="vm-bot-stars" fill="var(--m-accent-bright)">
+            <path d="M40 52 L43 60 L51 62 L43 65 L40 73 L37 65 L29 62 L37 60 Z" />
+            <path d="M180 52 L183 60 L191 62 L183 65 L180 73 L177 65 L169 62 L177 60 Z" />
+          </g>
+        )}
 
         <g className="vm-bot-body">
-          <path d="M104 72 L110 56 L116 72 Z" fill="var(--m-accent)" filter={`url(#${p}gl)`} />
+          <path d="M104 72 L110 56 L116 72 Z" fill="var(--m-accent)" />
           <rect
             x="64"
             y="74"
@@ -246,46 +276,53 @@ export const Vig01 = memo(function Vig01({
 
           <rect x="76" y="92" width="68" height="38" rx="10" fill="#060908" stroke="#25332e" strokeWidth="1.8" />
 
-          <g className="vm-bot-face-idle" fill="var(--m-accent-bright)" filter={`url(#${p}gl)`}>
-            <rect x="89" y="104" width="12" height="14" rx="4" />
-            <rect x="119" y="104" width="12" height="14" rx="4" />
-          </g>
-          <g
-            className="vm-bot-face-active"
-            stroke="var(--m-accent-bright)"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            filter={`url(#${p}gl)`}
-          >
-            <path d="M88 104 L100 111 L88 118" />
-            <path d="M132 104 L120 111 L132 118" />
-          </g>
-          <g
-            className="vm-bot-face-rest"
-            stroke="var(--m-accent-bright)"
-            strokeWidth="3.5"
-            strokeLinecap="round"
-            filter={`url(#${p}gl)`}
-          >
-            <line x1="87" y1="112" x2="101" y2="112" />
-            <line x1="119" y1="112" x2="133" y2="112" />
-          </g>
-          <g className="vm-bot-face-pr" fill="var(--m-accent-bright)" filter={`url(#${p}gl)`}>
-            <path d="M95 102 L97.5 108.5 L104 111 L97.5 113.5 L95 120 L92.5 113.5 L86 111 L92.5 108.5 Z" />
-            <path d="M125 102 L127.5 108.5 L134 111 L127.5 113.5 L125 120 L122.5 113.5 L116 111 L122.5 108.5 Z" />
-          </g>
+          {isIdle && (
+            <g className="vm-bot-face-idle" fill="var(--m-accent-bright)">
+              <rect x="89" y="104" width="12" height="14" rx="4" />
+              <rect x="119" y="104" width="12" height="14" rx="4" />
+            </g>
+          )}
+          {isActive && (
+            <g
+              className="vm-bot-face-active"
+              stroke="var(--m-accent-bright)"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M88 104 L100 111 L88 118" />
+              <path d="M132 104 L120 111 L132 118" />
+            </g>
+          )}
+          {isRest && (
+            <g
+              className="vm-bot-face-rest"
+              stroke="var(--m-accent-bright)"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            >
+              <line x1="87" y1="112" x2="101" y2="112" />
+              <line x1="119" y1="112" x2="133" y2="112" />
+            </g>
+          )}
+          {isPr && (
+            <g className="vm-bot-face-pr" fill="var(--m-accent-bright)">
+              <path d="M95 102 L97.5 108.5 L104 111 L97.5 113.5 L95 120 L92.5 113.5 L86 111 L92.5 108.5 Z" />
+              <path d="M125 102 L127.5 108.5 L134 111 L127.5 113.5 L125 120 L122.5 113.5 L116 111 L122.5 108.5 Z" />
+            </g>
+          )}
 
           <rect x="88" y="138" width="44" height="6" rx="3" fill="#0d1412" />
           <rect
-            x="90"
-            y="139.5"
-            width={barWidth}
-            height="3"
-            rx="1.5"
+            x="89"
+            y="138.5"
+            width={barWidth + 2}
+            height="5"
+            rx="2.5"
             fill="var(--m-accent)"
-            filter={`url(#${p}gl)`}
+            opacity="0.28"
           />
+          <rect x="90" y="139.5" width={barWidth} height="3" rx="1.5" fill="var(--m-accent-bright)" />
 
           <rect x="82" y="156" width="18" height="16" rx="6" fill="#1b2421" stroke="#34443e" strokeWidth="1.6" />
           <rect x="120" y="156" width="18" height="16" rx="6" fill="#1b2421" stroke="#34443e" strokeWidth="1.6" />
@@ -293,6 +330,17 @@ export const Vig01 = memo(function Vig01({
 
         <g className="vm-bot-bar">
           <line x1="36" y1="84" x2="184" y2="84" stroke="#9ab0a8" strokeWidth="4.5" strokeLinecap="round" />
+          <rect
+            x="43"
+            y="61"
+            width="13"
+            height="46"
+            rx="4.5"
+            fill="none"
+            stroke="var(--m-accent)"
+            strokeWidth="3.5"
+            opacity="0.24"
+          />
           <rect
             x="44"
             y="62"
@@ -302,9 +350,19 @@ export const Vig01 = memo(function Vig01({
             fill="#17201d"
             stroke="var(--m-accent)"
             strokeWidth="2"
-            filter={`url(#${p}gl)`}
           />
           <rect x="33" y="68" width="8" height="32" rx="2.5" fill="#222f2b" stroke="#4f635c" strokeWidth="1.5" />
+          <rect
+            x="164"
+            y="61"
+            width="13"
+            height="46"
+            rx="4.5"
+            fill="none"
+            stroke="var(--m-accent)"
+            strokeWidth="3.5"
+            opacity="0.24"
+          />
           <rect
             x="165"
             y="62"
@@ -314,7 +372,6 @@ export const Vig01 = memo(function Vig01({
             fill="#17201d"
             stroke="var(--m-accent)"
             strokeWidth="2"
-            filter={`url(#${p}gl)`}
           />
           <rect x="179" y="68" width="8" height="32" rx="2.5" fill="#222f2b" stroke="#4f635c" strokeWidth="1.5" />
           <rect
@@ -355,9 +412,14 @@ export const ApexPrism = memo(function ApexPrism({
 }) {
   const p = useId().replace(/:/g, '')
   return (
-    <MotifShell state={state} size={size} interactive={interactive} className={className} label={label}>
+    <MotifShell motif="prism" state={state} size={size} interactive={interactive} className={className} label={label}>
       <svg className="vm-svg" viewBox="0 0 220 220" fill="none">
         <defs>
+          <radialGradient id={`${p}au`} cx="50%" cy="48%" r="50%">
+            <stop offset="0%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0.3" />
+            <stop offset="55%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0.08" />
+            <stop offset="100%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0" />
+          </radialGradient>
           <linearGradient id={`${p}o1`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#31403b" />
             <stop offset="45%" stopColor="#151c1a" />
@@ -372,19 +434,13 @@ export const ApexPrism = memo(function ApexPrism({
             <stop offset="55%" style={{ stopColor: 'var(--m-accent)' }} />
             <stop offset="100%" style={{ stopColor: 'var(--m-accent-mid)' }} />
           </linearGradient>
-          <filter id={`${p}gl`} x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="5" result="b" />
-            <feMerge>
-              <feMergeNode in="b" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
         </defs>
 
-        <polygon points="62,64 158,64 110,164" fill="var(--m-accent)" opacity="0.16" filter={`url(#${p}gl)`} />
+        <circle cx="110" cy="108" r="78" fill={`url(#${p}au)`} />
 
         <g className="vm-prism-all">
-          <g className="vm-prism-core" filter={`url(#${p}gl)`}>
+          <g className="vm-prism-core">
+            <polygon points="110,56 141,100 110,146 79,100" fill="var(--m-accent)" opacity="0.22" />
             <polygon points="110,64 134,100 110,138 86,100" fill={`url(#${p}cG)`} />
             <polygon points="110,74 123,100 110,126 97,100" fill="#ffffff" opacity="0.45" />
           </g>
@@ -422,7 +478,8 @@ export const ApexPrism = memo(function ApexPrism({
             <polygon points="110,114 139,134 110,184" fill="#000000" opacity="0.3" />
           </g>
 
-          <polygon points="110,32 117,42 110,50 103,42" fill="var(--m-accent-bright)" filter={`url(#${p}gl)`} />
+          <polygon points="110,28 121,42 110,54 99,42" fill="var(--m-accent)" opacity="0.26" />
+          <polygon points="110,32 117,42 110,50 103,42" fill="var(--m-accent-bright)" />
         </g>
       </svg>
     </MotifShell>
@@ -441,9 +498,14 @@ export const VoltHeart = memo(function VoltHeart({
 }) {
   const p = useId().replace(/:/g, '')
   return (
-    <MotifShell state={state} size={size} interactive={interactive} className={className} label={label}>
+    <MotifShell motif="heart" state={state} size={size} interactive={interactive} className={className} label={label}>
       <svg className="vm-svg" viewBox="0 0 220 220" fill="none">
         <defs>
+          <radialGradient id={`${p}au`} cx="50%" cy="50%" r="50%">
+            <stop offset="0%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0.28" />
+            <stop offset="56%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0.07" />
+            <stop offset="100%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0" />
+          </radialGradient>
           <linearGradient id={`${p}aL`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#31403b" />
             <stop offset="55%" stopColor="#17201d" />
@@ -453,14 +515,9 @@ export const VoltHeart = memo(function VoltHeart({
             <stop offset="0%" stopColor="#222d29" />
             <stop offset="100%" stopColor="#080b0a" />
           </linearGradient>
-          <filter id={`${p}gl`} x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="4.5" result="b" />
-            <feMerge>
-              <feMergeNode in="b" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
         </defs>
+
+        <circle cx="110" cy="112" r="78" fill={`url(#${p}au)`} />
 
         <path
           className="vm-heart-wave"
@@ -471,12 +528,6 @@ export const VoltHeart = memo(function VoltHeart({
         />
 
         <g className="vm-heart-body">
-          <path
-            d="M110 78 L140 52 L172 76 L162 116 L110 172 L58 116 L48 76 L80 52 Z"
-            fill="var(--m-accent)"
-            opacity="0.22"
-            filter={`url(#${p}gl)`}
-          />
           <path
             d="M107 79 L78 52 L48 76 L58 114 L107 166 Z"
             fill={`url(#${p}aL)`}
@@ -494,17 +545,13 @@ export const VoltHeart = memo(function VoltHeart({
           <polygon points="78,52 104,76 62,84 48,76" fill="#ffffff" opacity="0.07" />
           <polygon points="142,52 172,76 158,84 116,76" fill="#ffffff" opacity="0.04" />
 
-          <g
-            stroke="var(--m-accent)"
-            strokeWidth="3.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            filter={`url(#${p}gl)`}
-          >
-            <path d="M62 84 L96 106 L110 144 L124 106 L158 84" />
+          <g stroke="var(--m-accent)" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M62 84 L96 106 L110 144 L124 106 L158 84" strokeWidth="7" opacity="0.22" />
+            <path d="M62 84 L96 106 L110 144 L124 106 L158 84" strokeWidth="3.4" />
             <path d="M110 78 L110 168" stroke="var(--m-accent-bright)" strokeWidth="2.4" />
           </g>
-          <polygon points="110,92 121,108 110,128 99,108" fill="var(--m-accent-bright)" filter={`url(#${p}gl)`} />
+          <polygon points="110,87 125,108 110,133 95,108" fill="var(--m-accent)" opacity="0.26" />
+          <polygon points="110,92 121,108 110,128 99,108" fill="var(--m-accent-bright)" />
         </g>
       </svg>
     </MotifShell>
@@ -542,8 +589,7 @@ export const PinStack = memo(function PinStack({
           d={`M52 ${y} L110 ${y + 12} L168 ${y} L168 ${y + 12} L110 ${y + 24} L52 ${y + 12} Z`}
           fill={frontFill}
           stroke={frontStroke}
-          strokeWidth={isPinned ? 1.8 : 1.4}
-          filter={isPinned ? `url(#${p}gl)` : undefined}
+          strokeWidth={isPinned ? 2 : 1.4}
         />
         <path
           d={`M52 ${y} L110 ${y - 11} L168 ${y} L110 ${y + 12} Z`}
@@ -558,7 +604,6 @@ export const PinStack = memo(function PinStack({
             strokeWidth="2.8"
             strokeLinecap="round"
             strokeLinejoin="round"
-            filter={isLit ? `url(#${p}gl)` : undefined}
           />
         )}
       </g>
@@ -566,9 +611,14 @@ export const PinStack = memo(function PinStack({
   }
 
   return (
-    <MotifShell state={state} size={size} interactive={interactive} className={className} label={label}>
+    <MotifShell motif="stack" state={state} size={size} interactive={interactive} className={className} label={label}>
       <svg className="vm-svg" viewBox="0 0 220 220" fill="none">
         <defs>
+          <radialGradient id={`${p}au`} cx="50%" cy="54%" r="50%">
+            <stop offset="0%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0.2" />
+            <stop offset="60%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0.04" />
+            <stop offset="100%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0" />
+          </radialGradient>
           <linearGradient id={`${p}sT`} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor="#35453f" />
             <stop offset="100%" stopColor="#1a2420" />
@@ -578,28 +628,16 @@ export const PinStack = memo(function PinStack({
             <stop offset="50%" stopColor="#222e2a" />
             <stop offset="100%" stopColor="#0f1513" />
           </linearGradient>
-          <filter id={`${p}gl`} x="-30%" y="-30%" width="160%" height="160%">
-            <feGaussianBlur stdDeviation="4" result="b" />
-            <feMerge>
-              <feMergeNode in="b" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
         </defs>
+
+        <circle cx="110" cy="116" r="74" fill={`url(#${p}au)`} />
 
         <line x1="74" y1="28" x2="74" y2="188" stroke="#2c3834" strokeWidth="4" strokeLinecap="round" />
         <line x1="146" y1="28" x2="146" y2="188" stroke="#2c3834" strokeWidth="4" strokeLinecap="round" />
-        <line
-          className="vm-stack-beam"
-          x1="110"
-          y1="24"
-          x2="110"
-          y2="188"
-          stroke="var(--m-accent)"
-          strokeWidth="5"
-          strokeLinecap="round"
-          filter={`url(#${p}gl)`}
-        />
+        <g className="vm-stack-beam">
+          <line x1="110" y1="24" x2="110" y2="188" stroke="var(--m-accent)" strokeWidth="11" strokeLinecap="round" opacity="0.2" />
+          <line x1="110" y1="24" x2="110" y2="188" stroke="var(--m-accent)" strokeWidth="5" strokeLinecap="round" />
+        </g>
 
         {/* Stationary lower plates */}
         <g>
@@ -611,7 +649,8 @@ export const PinStack = memo(function PinStack({
           {[5, 4, 3, 2, 1, 0].map((idx) =>
             idx < liftedCount ? renderPlate(idx, lit > 0, idx === pinIdx && lit > 0) : null,
           )}
-          <g filter={`url(#${p}gl)`}>
+          <g>
+            {lit > 0 && <circle cx="110" cy={ys[pinIdx] + 19} r="11" fill="var(--m-accent)" opacity="0.26" />}
             <rect x="106" y={ys[pinIdx] + 12} width="8" height="14" rx="3" fill="var(--m-accent-bright)" />
             <circle
               cx="110"
@@ -640,10 +679,16 @@ export const PlasmaV = memo(function PlasmaV({
   label,
 }) {
   const p = useId().replace(/:/g, '')
+  const isRest = state === 'rest'
   return (
-    <MotifShell state={state} size={size} interactive={interactive} className={className} label={label}>
+    <MotifShell motif="plasma" state={state} size={size} interactive={interactive} className={className} label={label}>
       <svg className="vm-svg" viewBox="0 0 220 220" fill="none">
         <defs>
+          <radialGradient id={`${p}au`} cx="50%" cy="54%" r="50%">
+            <stop offset="0%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0.32" />
+            <stop offset="56%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0.08" />
+            <stop offset="100%" style={{ stopColor: 'var(--m-accent)' }} stopOpacity="0" />
+          </radialGradient>
           <linearGradient id={`${p}out`} x1="50%" y1="100%" x2="50%" y2="0%">
             <stop offset="0%" style={{ stopColor: 'var(--m-accent-deep)' }} />
             <stop offset="55%" style={{ stopColor: 'var(--m-accent-mid)' }} />
@@ -654,22 +699,19 @@ export const PlasmaV = memo(function PlasmaV({
             <stop offset="50%" style={{ stopColor: 'var(--m-accent)' }} />
             <stop offset="100%" style={{ stopColor: 'var(--m-accent-bright)' }} />
           </linearGradient>
-          <filter id={`${p}gl`} x="-40%" y="-40%" width="180%" height="180%">
-            <feGaussianBlur stdDeviation="5" result="b" />
-            <feMerge>
-              <feMergeNode in="b" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
         </defs>
 
-        <g fill="var(--m-accent-bright)" filter={`url(#${p}gl)`}>
-          <polygon className="vm-ember-1" points="78,74 82,66 86,74 82,82" />
-          <polygon className="vm-ember-2" points="134,68 138,60 142,68 138,76" />
-          <polygon className="vm-ember-3" points="107,46 110,38 113,46 110,54" />
-        </g>
+        <circle cx="110" cy="116" r="78" fill={`url(#${p}au)`} />
 
-        <g className="vm-flame-outer" filter={`url(#${p}gl)`}>
+        {!isRest && (
+          <g fill="var(--m-accent-bright)">
+            <polygon className="vm-ember-1" points="78,74 82,66 86,74 82,82" />
+            <polygon className="vm-ember-2" points="134,68 138,60 142,68 138,76" />
+            <polygon className="vm-ember-3" points="107,46 110,38 113,46 110,54" />
+          </g>
+        )}
+
+        <g className="vm-flame-outer">
           <path
             d="M110 174 L60 132 L54 78 L88 104 L110 38 L132 104 L166 78 L160 132 Z"
             fill={`url(#${p}out)`}
@@ -677,7 +719,7 @@ export const PlasmaV = memo(function PlasmaV({
           />
         </g>
 
-        <g className="vm-flame-mid" filter={`url(#${p}gl)`}>
+        <g className="vm-flame-mid">
           <path
             d="M110 170 L72 134 L72 86 L98 116 L110 62 L122 116 L148 86 L148 134 Z"
             fill={`url(#${p}mid)`}
@@ -702,9 +744,18 @@ export const PlasmaV = memo(function PlasmaV({
           x2="132"
           y2="181"
           stroke="var(--m-accent)"
+          strokeWidth="6"
+          strokeLinecap="round"
+          opacity="0.24"
+        />
+        <line
+          x1="88"
+          y1="181"
+          x2="132"
+          y2="181"
+          stroke="var(--m-accent)"
           strokeWidth="2.5"
           strokeLinecap="round"
-          filter={`url(#${p}gl)`}
         />
       </svg>
     </MotifShell>

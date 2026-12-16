@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from '@capacitor/app'
 import { CloudCheck, CloudOff, RefreshCw, X } from 'lucide-react'
@@ -11,8 +11,9 @@ import { PlasmaV } from '@/components/motifs/VigorMotifs'
 import { cached, config, enqueue, onRestSkipped, refresh, rest, saveState, signOut } from './sync'
 import { catalog, finishSession, historyWithPending, schedule, startSession } from './model'
 import { Overview, Week, Progress, Details, Nutrition, Account } from './Screens'
-import Training from './Training'
 import { SignIn } from './SignIn'
+
+const Training = lazy(() => import('./Training'))
 
 const tabs = ['nutrition', 'dashboard', 'workout', 'progress', 'account']
 // These settings also live in the account, so a new phone gets them back.
@@ -59,42 +60,41 @@ function Tracker() {
     }
   }, [])
 
-  const save = useCallback(
-    (patch, options) => {
-      const edited = Object.keys(patch).filter((key) => synced.includes(key))
-      const dirty = [...new Set([...(current.current.dirty || []), ...edited])]
-      const next = { ...current.current, dirty, ...patch }
-      current.current = next
-      if (options?.defer) {
-        if (persistTimer.current) clearTimeout(persistTimer.current)
-        persistTimer.current = setTimeout(() => {
-          persistTimer.current = 0
-          const latest = current.current
-          if (!latest) return
-          try {
-            localStorage.setItem('vigor.' + latest.userId, JSON.stringify(latest))
-          } catch {
-            setError('Phone storage full. Free space to keep logging.')
-          }
-        }, 180)
-        setPersonal(next)
-        return true
-      }
-      if (persistTimer.current) {
-        clearTimeout(persistTimer.current)
+  const save = useCallback((patchOrFn, options) => {
+    const patch = typeof patchOrFn === 'function' ? patchOrFn(current.current) : patchOrFn
+    if (!patch || !current.current) return false
+    const edited = Object.keys(patch).filter((key) => synced.includes(key))
+    const dirty = [...new Set([...(current.current.dirty || []), ...edited])]
+    const next = { ...current.current, dirty, ...patch }
+    current.current = next
+    if (options?.defer) {
+      if (persistTimer.current) clearTimeout(persistTimer.current)
+      persistTimer.current = setTimeout(() => {
         persistTimer.current = 0
-      }
-      try {
-        localStorage.setItem('vigor.' + next.userId, JSON.stringify(next))
-      } catch {
-        setError('Phone storage full. Free space to keep logging.')
-        return false
-      }
+        const latest = current.current
+        if (!latest) return
+        try {
+          localStorage.setItem('vigor.' + latest.userId, JSON.stringify(latest))
+        } catch {
+          setError('Phone storage full. Free space to keep logging.')
+        }
+      }, 180)
       setPersonal(next)
       return true
-    },
-    [],
-  )
+    }
+    if (persistTimer.current) {
+      clearTimeout(persistTimer.current)
+      persistTimer.current = 0
+    }
+    try {
+      localStorage.setItem('vigor.' + next.userId, JSON.stringify(next))
+    } catch {
+      setError('Phone storage full. Free space to keep logging.')
+      return false
+    }
+    setPersonal(next)
+    return true
+  }, [])
 
   const load = useCallback(
     (data) => {
@@ -288,14 +288,18 @@ function Tracker() {
     [snapshot, pPlans],
   )
 
+  const start = useCallback(
+    (plan) => {
+      if (!current.current?.draft && !save({ draft: startSession(plan) })) return
+      setTraining(true)
+    },
+    [save],
+  )
+
   if (snapshot && !personal) return <section className="p-6">Opening workouts…</section>
   if (!snapshot) return <SignIn connect={() => check()} />
 
   const { draft, pending } = personal
-  const start = (plan) => {
-    if (!draft && !save({ draft: startSession(plan) })) return
-    setTraining(true)
-  }
   const routine = () => ({
     ...personal.plans,
     [draft.day]: draft.items.map(({ sets, ...e }) => ({ ...e, count: sets.length })),
@@ -439,16 +443,18 @@ function Tracker() {
       )}
       {training && draft ? (
         <div key="training" className="view-stage view-up">
-          <Training
-            {...props}
-            finish={finish}
-            savePlan={savePlan}
-            close={() => {
-              flushPersist()
-              setDialog(null)
-              setTraining(false)
-            }}
-          />
+          <Suspense fallback={null}>
+            <Training
+              {...props}
+              finish={finish}
+              savePlan={savePlan}
+              close={() => {
+                flushPersist()
+                setDialog(null)
+                setTraining(false)
+              }}
+            />
+          </Suspense>
         </div>
       ) : view ? (
         <div key={'detail-' + view.id} className="view-stage view-push">

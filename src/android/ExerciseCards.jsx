@@ -19,8 +19,9 @@ const pulse = (ms) => {
 
 const SWIPE_THRESHOLD = 88
 const SWIPE_MAX = 132
+const EMPTY_PAIR = []
 
-const ExerciseHeading = memo(function ExerciseHeading({ e, i, letter, move, menu, pr }) {
+const ExerciseHeading = memo(function ExerciseHeading({ e, i, letter, move, onMenu, pr }) {
   const headRef = useRef(null)
   const bgRef = useRef(null)
   const state = useRef({ active: false, x: 0, y: 0, dx: 0, armed: false, raf: 0 })
@@ -105,7 +106,7 @@ const ExerciseHeading = memo(function ExerciseHeading({ e, i, letter, move, menu
           s.active = false
           const rawDx = event.changedTouches[0].clientX - s.x
           applyOffset(0, false)
-          if (Math.abs(rawDx) > SWIPE_THRESHOLD) menu('remove')
+          if (Math.abs(rawDx) > SWIPE_THRESHOLD) onMenu('remove', i)
         }}
       >
         <DragHandle index={i} drop={move} kind="exercise" label={'Move ' + e.name} />
@@ -119,7 +120,7 @@ const ExerciseHeading = memo(function ExerciseHeading({ e, i, letter, move, menu
           </p>
         </div>
         {pr && <b className="text-yellow-300 text-xs badge-pop">PR</b>}
-        <button className="icon" aria-label={'Actions for ' + e.name} onClick={() => menu('menu')}>
+        <button className="icon" aria-label={'Actions for ' + e.name} onClick={() => onMenu('menu', i)}>
           <Ellipsis />
         </button>
       </div>
@@ -135,20 +136,9 @@ function valid(s, body) {
   )
 }
 
-const SetRow = memo(function SetRow({ entry, j, editSet, rate }) {
-  const { e, i, letter, previous, record } = entry
-  const s = e.sets[j]
+const SetRow = memo(function SetRow({ s, i, j, body, letter, last, older, best, editSet, onRate }) {
   if (!s) return null
-  const [last, older] = previous.map((list) => list.find((row) => row.number === j + 1)).filter(Boolean)
   const trend = last && older && !s.effort ? last.reps - older.reps : 0
-  const best =
-    s.effort &&
-    record > 0 &&
-    score(s) > record &&
-    e.sets.every(
-      (other, k) =>
-        !other.effort || k === j || score(s) > score(other) || (score(s) === score(other) && j < k),
-    )
   const input = (field, label) => (
     <input
       inputMode={field === 'weight' ? 'decimal' : 'numeric'}
@@ -183,13 +173,13 @@ const SetRow = memo(function SetRow({ entry, j, editSet, rate }) {
           <ChevronsDown size={13} color="#ff6958" />
         ) : null}
       </span>
-      {e.body ? <span>—</span> : input('weight', 'Kilograms')}
+      {body ? <span>—</span> : input('weight', 'Kilograms')}
       {input('reps', 'Reps')}
       <button
         className={'icon effort ' + (s.effort || '')}
         aria-label={s.effort ? 'Undo ' + s.effort : 'Rate set'}
-        disabled={!valid(s, e.body)}
-        onClick={() => (s.effort ? editSet(i, j, { effort: null }, { restUntil: 0 }) : rate(i, j))}
+        disabled={!valid(s, body)}
+        onClick={() => (s.effort ? editSet(i, j, { effort: null }, { restUntil: 0 }) : onRate(i, j))}
       >
         {s.effort ? (
           <span className="text-xs">{s.effort}</span>
@@ -210,7 +200,8 @@ export default function ExerciseCards({
   move,
   editSet,
   patch,
-  setDialog,
+  onMenu,
+  onRate,
 }) {
   // Pre-index historical sets by exercise name once per history update (O(H) instead of O(E*H) per keystroke).
   const byExercise = useMemo(() => {
@@ -222,12 +213,19 @@ export default function ExerciseCards({
         grouped.get(row.name).push(row)
       }
       for (const [name, list] of grouped) {
-        if (!map.has(name)) map.set(name, { previous: [], record: 0 })
+        if (!map.has(name)) map.set(name, { previous: [], bySet: new Map(), record: 0 })
         const bucket = map.get(name)
         bucket.previous.push(list)
+        const seen = new Set()
         for (const r of list) {
           const val = score(r)
           if (val > bucket.record) bucket.record = val
+          if (!seen.has(r.number)) {
+            seen.add(r.number)
+            const pair = bucket.bySet.get(r.number)
+            if (!pair) bucket.bySet.set(r.number, [r])
+            else if (pair.length < 2) pair.push(r)
+          }
         }
       }
     }
@@ -242,7 +240,20 @@ export default function ExerciseCards({
       const group = result.get(key)
       const hist = byExercise.get(e.name)
       const previous = hist ? hist.previous : []
+      const record = hist ? hist.record : 0
       const completed = e.sets.filter((s) => s.effort)
+      let bestIdx = -1
+      if (record > 0) {
+        let topScore = record
+        e.sets.forEach((s, k) => {
+          if (!s.effort) return
+          const sc = score(s)
+          if (sc > topScore) {
+            topScore = sc
+            bestIdx = k
+          }
+        })
+      }
       group.push({
         e,
         i,
@@ -250,8 +261,8 @@ export default function ExerciseCards({
           ? (group.length >= 26 ? String.fromCharCode(64 + Math.floor(group.length / 26)) : '') +
             String.fromCharCode(65 + (group.length % 26))
           : '',
-        previous,
-        record: hist ? hist.record : 0,
+        bySet: hist?.bySet,
+        bestIdx,
         pr:
           previous.length > 0 &&
           completed.length === e.sets.length &&
@@ -296,9 +307,12 @@ export default function ExerciseCards({
               {group.map((entry) => (
                 <ExerciseHeading
                   key={entry.i}
-                  {...entry}
+                  e={entry.e}
+                  i={entry.i}
+                  letter={entry.letter}
+                  pr={entry.pr}
                   move={move}
-                  menu={(type) => setDialog({ type, index: entry.i })}
+                  onMenu={onMenu}
                 />
               ))}
               <div className="set labels">
@@ -309,15 +323,24 @@ export default function ExerciseCards({
                 <span>Effort</span>
               </div>
               {Array.from({ length: count }, (_, j) =>
-                group.map((entry) => (
-                  <SetRow
-                    key={entry.i + '-' + j}
-                    entry={entry}
-                    j={j}
-                    editSet={editSet}
-                    rate={(index, j) => setDialog({ type: 'effort', index, j })}
-                  />
-                )),
+                group.map((entry) => {
+                  const [last, older] = entry.bySet?.get(j + 1) || EMPTY_PAIR
+                  return (
+                    <SetRow
+                      key={entry.i + '-' + j}
+                      s={entry.e.sets[j]}
+                      i={entry.i}
+                      j={j}
+                      body={entry.e.body}
+                      letter={entry.letter}
+                      last={last}
+                      older={older}
+                      best={entry.bestIdx === j}
+                      editSet={editSet}
+                      onRate={onRate}
+                    />
+                  )
+                }),
               )}
               <label className="row mt-3 text-sm text-zinc-300">
                 <span className="flex-1">Rest between sets</span>
