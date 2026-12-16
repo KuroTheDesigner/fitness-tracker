@@ -61,8 +61,9 @@ function Tracker() {
   }, [])
 
   const save = useCallback((patchOrFn, options) => {
+    if (!current.current) return false
     const patch = typeof patchOrFn === 'function' ? patchOrFn(current.current) : patchOrFn
-    if (!patch || !current.current) return false
+    if (!patch) return false
     const edited = Object.keys(patch).filter((key) => synced.includes(key))
     const dirty = [...new Set([...(current.current.dirty || []), ...edited])]
     const next = { ...current.current, dirty, ...patch }

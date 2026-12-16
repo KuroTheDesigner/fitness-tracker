@@ -193,6 +193,18 @@ const cleanGroups = (list) =>
     e.group && list.filter((x) => x.group === e.group).length === 1 ? { ...e, group: undefined } : e,
   )
 
+const joinGroup = (list, base, others) => {
+  const group = list[base].group || crypto.randomUUID()
+  const ids = new Set([base])
+  list.forEach((e, i) => {
+    if (e.group === group) ids.add(i)
+  })
+  others.forEach((i) => ids.add(i))
+  const joined = [...ids].map((i) => ({ ...list[i], group }))
+  const first = list.findIndex((e, i) => i === base || e.group === group)
+  return list.flatMap((e, i) => (i === first ? joined : ids.has(i) ? [] : [e]))
+}
+
 export default function Training({
   personal,
   history,
@@ -270,19 +282,7 @@ export default function Training({
     [save, dismiss],
   )
   const join = useCallback(
-    (base, others) => {
-      replaceItems((list) => {
-        const group = list[base].group || crypto.randomUUID()
-        const ids = new Set([base])
-        list.forEach((e, i) => {
-          if (e.group === group) ids.add(i)
-        })
-        others.forEach((i) => ids.add(i))
-        const joined = [...ids].map((i) => ({ ...list[i], group }))
-        const first = list.findIndex((e, i) => i === base || e.group === group)
-        return list.flatMap((e, i) => (i === first ? joined : ids.has(i) ? [] : [e]))
-      })
-    },
+    (base, others) => replaceItems((list) => joinGroup(list, base, others)),
     [replaceItems],
   )
   const move = useCallback(
@@ -290,14 +290,7 @@ export default function Training({
       if (mode === 'pair' && i === j) return
       replaceItems((list) => {
         if (mode === 'pair' && (!list[i].group || list[i].group !== list[j].group)) {
-          const group = list[j].group || crypto.randomUUID()
-          const ids = new Set([j, i])
-          list.forEach((e, idx) => {
-            if (e.group === group) ids.add(idx)
-          })
-          const joined = [...ids].map((idx) => ({ ...list[idx], group }))
-          const first = list.findIndex((e, idx) => idx === j || e.group === group)
-          return list.flatMap((e, idx) => (idx === first ? joined : ids.has(idx) ? [] : [e]))
+          return joinGroup(list, j, [i])
         }
         const next = list.slice()
         const [moved] = next.splice(i, 1)
