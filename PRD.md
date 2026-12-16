@@ -310,6 +310,12 @@ The selected icon grows by about 10 px and performs one short gesture every six 
 
 Verified all five selections, fixed labels, unchanged bar height and reduced motion in isolated 360 px Chromium previews with web and phone styles. Device testing remains separate.
 
+### Vigor 1.5.0 · Native Google sign-in · 16 December 2026
+
+Android requests an account choice on sign-in, sign-up, Link and Change. Signing out clears the credential provider's state. The website keeps its separate Shoo link.
+
+**Tested locally** with simulated credentials and Convex identities. Cancellation sends no link request. Sign-in cannot create an account, duplicate links are rejected, and retiring an old mobile link keeps sessions and the web link. Real tokens, the Tecno picker and migration on live data still need verification.
+
 ### Vigor 1.4.1 · 16 December 2026
 
 **Use another Google account** on the sign-in screen opens Google's account list, so nobody has to log out at shoo.dev first. **Change** in Account opens it too; before, it linked the same account again.

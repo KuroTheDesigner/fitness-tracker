@@ -5,16 +5,17 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
-import android.net.Uri;
-import androidx.activity.result.ActivityResult;
 import androidx.biometric.BiometricManager.Authenticators;
 import androidx.biometric.BiometricPrompt;
-import androidx.browser.customtabs.CustomTabsClient;
-import androidx.browser.customtabs.CustomTabsIntent;
 import androidx.core.content.ContextCompat;
+import androidx.credentials.*;
+import androidx.credentials.exceptions.ClearCredentialException;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
 import androidx.work.*;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import com.getcapacitor.*;
-import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
@@ -22,7 +23,6 @@ import org.json.JSONObject;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 @CapacitorPlugin(name = "WorkoutSync", permissions =
@@ -37,8 +37,7 @@ public class WorkoutSync extends Plugin {
     }
 
     @PluginMethod public void configuration(PluginCall call) {
-        call.resolve(new JSObject().put("debug", debug(getContext())).put("url", endpoint(getContext()))
-            .put("callback", "https://" + getContext().getString(R.string.convex) + ".convex.site" + getContext().getString(R.string.sign_in_path)));
+        call.resolve(new JSObject().put("debug", debug(getContext())).put("url", endpoint(getContext())));
     }
 
     private static String endpoint(Context context) {
@@ -61,18 +60,45 @@ public class WorkoutSync extends Plugin {
                 .build()));
     }
 
-    // Opens a web page in a sheet over the app. Resolves when the sheet closes.
-    @PluginMethod public void browse(PluginCall call) {
-        CustomTabsIntent tab = new CustomTabsIntent.Builder()
-            .setColorScheme(CustomTabsIntent.COLOR_SCHEME_DARK)
-            .setInitialActivityHeightPx(getContext().getResources().getDisplayMetrics().heightPixels * 9 / 10).build();
-        // Without this a phone with no default browser asks which one to use.
-        tab.intent.setPackage(CustomTabsClient.getPackageName(getContext(), List.of("com.android.chrome")));
-        startActivityForResult(call, tab.intent.setData(Uri.parse(call.getString("url"))), "browsed");
+    // The explicit Google button requests a fresh choice, including accounts not previously used here.
+    @PluginMethod public void google(PluginCall call) {
+        GetCredentialRequest request = new GetCredentialRequest.Builder()
+            .addCredentialOption(new GetSignInWithGoogleOption.Builder(
+                getContext().getString(R.string.google_web_client_id)).build())
+            .build();
+        getActivity().runOnUiThread(() -> CredentialManager.create(getContext()).getCredentialAsync(
+            getActivity(), request, null, ContextCompat.getMainExecutor(getContext()),
+            new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                @Override public void onResult(GetCredentialResponse result) {
+                    Credential credential = result.getCredential();
+                    if (!GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+                        call.reject("Unexpected credential.");
+                        return;
+                    }
+                    GoogleIdTokenCredential google;
+                    try {
+                        google = GoogleIdTokenCredential.createFrom(credential.getData());
+                    } catch (Exception invalid) { // Kotlin's parsing exception isn't declared to Java.
+                        call.reject("Invalid Google credential.");
+                        return;
+                    }
+                    call.resolve(new JSObject().put("idToken", google.getIdToken()));
+                }
+
+                @Override public void onError(GetCredentialException error) {
+                    if (error instanceof GetCredentialCancellationException) call.resolve(new JSObject());
+                    else call.reject("Google sign-in failed.");
+                }
+            }));
     }
 
-    @ActivityCallback private void browsed(PluginCall call, ActivityResult result) {
-        call.resolve();
+    @PluginMethod public void clearGoogle(PluginCall call) {
+        CredentialManager.create(getContext()).clearCredentialStateAsync(new ClearCredentialStateRequest(),
+            null, ContextCompat.getMainExecutor(getContext()),
+            new CredentialManagerCallback<Void, ClearCredentialException>() {
+                @Override public void onResult(Void result) { call.resolve(); }
+                @Override public void onError(ClearCredentialException error) { call.reject("Could not clear Google sign-in."); }
+            });
     }
 
     @Override public void load() {

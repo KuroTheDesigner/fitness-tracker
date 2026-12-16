@@ -9,11 +9,12 @@ export default defineSchema({
     passwordSalt: v.optional(v.string()),
     failedSignIns: v.optional(v.number()),
     lockedUntil: v.optional(v.number()),
-    googleSubject: v.optional(v.string()), // Shoo's ID for this person in the app
-    webGoogleSubject: v.optional(v.string()), // The same on the website. Shoo gives each address its own ID.
+    googleSubject: v.optional(v.string()), // Legacy mobile link, never used for sign-in
+    androidGoogleSubject: v.optional(v.string()), // Google's sub
+    webGoogleSubject: v.optional(v.string()), // Shoo's website ID
   })
     .index('by_username', ['username'])
-    .index('by_googleSubject', ['googleSubject'])
+    .index('by_androidGoogleSubject', ['androidGoogleSubject'])
     .index('by_webGoogleSubject', ['webGoogleSubject']),
 
   credentialAuthSessions: defineTable({
