@@ -310,6 +310,22 @@ The selected icon grows by about 10 px and performs one short gesture every six 
 
 Verified all five selections, fixed labels, unchanged bar height and reduced motion in isolated 360 px Chromium previews with web and phone styles. Device testing remains separate.
 
+### Volte 2.0.0 · Android WebView Performance & Responsiveness Pass · 16 December 2026
+
+Eliminated Android WebView GPU/Skia frame-rate bottlenecks, unnecessary React re-renders, and monolithic initial bundle parsing while keeping the full Volte 2.0.0 6-motif neon aesthetic, Plasma-V bottom nav, fingerprint sign-in, and copy intact.
+
+| Area | What changed |
+|---|---|
+| Motif & nav rendering | Removed all 6 inline SVG `<feGaussianBlur>` filter pipelines in `VigorMotifs.jsx` and replaced them with zero-filter `<radialGradient>` ambient plasma auras and layered vector glow strokes. Conditionalized inactive state-only SVG nodes (~35–45% fewer DOM nodes per motif). Moved continuous idle/active animations from inner-SVG children (which forced main-thread Skia re-rasterization on every frame) to compositor-accelerated `transform`/`opacity` keyframes on root `.vm-svg` and `.nav-icon` elements. |
+| CSS paint & touch latency | Removed redundant `backdrop-filter: blur(...)` on near-opaque `.bottom-nav` and `.training-cockpit`, replaced `filter: drop-shadow(...)` / `filter: blur(18px)` / animated `box-shadow` / `stroke-dashoffset` repaints with static radial halos and opacity transitions, deleted ~60 lines of dead `.party` CSS and ~600 lines of redundant inner-SVG animation rules, added `contain: layout style` on cards/panels/motifs/nav items, and added `touch-action: manipulation` on interactive controls. |
+| React re-render & bundle splitting | Moved `breakdown` from `VolumeTracker.jsx` into `src/utils/volumeMath.js` so `react-body-highlighter` no longer loads on startup. Code-split `Training`, `VolumeTracker`, and `Trends` via `React.lazy`. Added functional updater support to `save()` in `main.jsx`, stabilized `Training.jsx` callbacks, pre-indexed `byExercise`/`bestIdx` in `ExerciseCards.jsx` so `memo(ExerciseHeading)` and `memo(SetRow)` skip untouched rows during set typing, and memoized `weekDays` in `Screens.jsx`. |
+
+**Measured & tested on the Tecno (`12680154BE007534`, Volte Dev `com.oshiogwe.fitnesstracker.dev`, 90Hz display):**
+- **Idle 3s on Stats (`dumpsys gfxinfo`):** Janky frames dropped **89.11% → 1.11%** (90/101 → 3/270), frame percentiles (p50/p90/p95/p99) improved **57/65/73/85 ms → 14/18/20/29 ms**, Missed Vsync **90 → 0**, Slow UI thread **65 → 1**, Slow issue draw commands **90 → 3**.
+- **Interactive 5-tab sweep + scrolling (`dumpsys gfxinfo`):** Janky frames dropped **36.50% → 2.60%** (277/759 → 32/1232), frame percentiles improved **29/61/77/121 ms → 12/18/23/46 ms**, Missed Vsync **196 → 4**, Slow UI thread **185 → 11**, Slow issue draw commands **277 → 30**.
+- **Bundle (`dist-android`):** Initial entry JS reduced **399.80 kB → 358.99 kB** (-10.2%; gzip 125.22 kB → 112.15 kB) with lazy chunks (`Training` 21.41 kB, `VolumeTracker` 19.67 kB, `Trends` 2.94 kB); CSS reduced **65.80 kB → 57.86 kB** (-12.1%).
+- Visually verified all 5 tabs (`Stats`, `Nutrition`, `Workout`, `Progress`, `Account`) plus lazy-loaded active `Training` screen on device with zero errors in `adb logcat -d -s Chromium:E WebView:E WorkoutSync:E AndroidRuntime:E`, `npm run lint` passing, and `npm test` (16/16) passing. Zero test workouts saved to the live Convex account; signed release APK not built or deployed in this pass.
+
 ### Volte 2.0.0 · Core Front-End Redesign, Rebrand & Fingerprint Sign-In · 16 December 2026
 
 Rebranded the Android app from **Vigor** to **Volte** (`2.0.0`, `versionCode 10`; keeping `applicationId` and `localStorage` keys intact for seamless in-place updates), unified 6-motif visual system (`Volt-V`, `VIG-01`, `Apex Prism`, `Volt-Heart`, `Pin Stack`, `Plasma V`), custom Plasma-V animated bottom navigation icons, redesigned Sign-In / Sign-Up screen with active reactive `Volt-V` presence, and native Android fingerprint sign-in tied to Account Security settings.

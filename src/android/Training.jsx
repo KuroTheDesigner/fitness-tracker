@@ -188,6 +188,23 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
   )
 }
 
+const cleanGroups = (list) =>
+  list.map((e) =>
+    e.group && list.filter((x) => x.group === e.group).length === 1 ? { ...e, group: undefined } : e,
+  )
+
+const joinGroup = (list, base, others) => {
+  const group = list[base].group || crypto.randomUUID()
+  const ids = new Set([base])
+  list.forEach((e, i) => {
+    if (e.group === group) ids.add(i)
+  })
+  others.forEach((i) => ids.add(i))
+  const joined = [...ids].map((i) => ({ ...list[i], group }))
+  const first = list.findIndex((e, i) => i === base || e.group === group)
+  return list.flatMap((e, i) => (i === first ? joined : ids.has(i) ? [] : [e]))
+}
+
 export default function Training({
   personal,
   history,
@@ -209,61 +226,86 @@ export default function Training({
   const [party, setParty] = useState(false)
   const [resting, setResting] = useState(() => draft.restUntil > Date.now())
   const patch = useCallback(
-    (fields, options) => save({ draft: { ...draft, ...fields } }, options),
-    [draft, save],
+    (fields, options) =>
+      save((cur) => (cur?.draft ? { draft: { ...cur.draft, ...fields } } : null), options),
+    [save],
   )
   const edit = useCallback(
     (i, fields, extra = {}, options) =>
-      patch({ items: items.map((e, j) => (j === i ? { ...e, ...fields } : e)), ...extra }, options),
-    [items, patch],
+      save(
+        (cur) =>
+          cur?.draft
+            ? {
+                draft: {
+                  ...cur.draft,
+                  items: cur.draft.items.map((e, j) => (j === i ? { ...e, ...fields } : e)),
+                  ...extra,
+                },
+              }
+            : null,
+        options,
+      ),
+    [save],
   )
   const editSet = useCallback(
-    (i, j, fields, extra, options) =>
-      edit(i, { sets: items[i].sets.map((s, k) => (k === j ? { ...s, ...fields } : s)) }, extra, options),
-    [items, edit],
+    (i, j, fields, extra = {}, options) =>
+      save(
+        (cur) =>
+          cur?.draft
+            ? {
+                draft: {
+                  ...cur.draft,
+                  items: cur.draft.items.map((e, idx) =>
+                    idx === i
+                      ? { ...e, sets: e.sets.map((s, k) => (k === j ? { ...s, ...fields } : s)) }
+                      : e,
+                  ),
+                  ...extra,
+                },
+              }
+            : null,
+        options,
+      ),
+    [save],
   )
   const index = dialog?.index
   const selected = items[index]
   const replaceItems = useCallback(
-    (list) => {
-      const clean = list.map((e) =>
-        e.group && list.filter((x) => x.group === e.group).length === 1 ? { ...e, group: undefined } : e,
-      )
-      patch({ items: clean })
+    (listOrFn) => {
+      save((cur) => {
+        if (!cur?.draft) return null
+        const list = typeof listOrFn === 'function' ? listOrFn(cur.draft.items) : listOrFn
+        return { draft: { ...cur.draft, items: cleanGroups(list) } }
+      })
       dismiss()
     },
-    [patch, dismiss],
+    [save, dismiss],
   )
   const join = useCallback(
-    (base, others) => {
-      const group = items[base].group || crypto.randomUUID()
-      const ids = new Set([base])
-      items.forEach((e, i) => {
-        if (e.group === group) ids.add(i)
-      })
-      others.forEach((i) => ids.add(i))
-      const joined = [...ids].map((i) => ({ ...items[i], group }))
-      const first = items.findIndex((e, i) => i === base || e.group === group)
-      replaceItems(items.flatMap((e, i) => (i === first ? joined : ids.has(i) ? [] : [e])))
-    },
-    [items, replaceItems],
+    (base, others) => replaceItems((list) => joinGroup(list, base, others)),
+    [replaceItems],
   )
   const move = useCallback(
     (i, j, mode) => {
-      if (mode === 'pair') {
-        if (i === j) return
-        if (!items[i].group || items[i].group !== items[j].group) return join(j, [i])
-      }
-      const next = items.slice()
-      const [moved] = next.splice(i, 1)
-      next.splice(i < j && mode !== 'pair' ? j - 1 : j, 0, {
-        ...moved,
-        group: mode === 'pair' ? items[j].group : undefined,
+      if (mode === 'pair' && i === j) return
+      replaceItems((list) => {
+        if (mode === 'pair' && (!list[i].group || list[i].group !== list[j].group)) {
+          return joinGroup(list, j, [i])
+        }
+        const next = list.slice()
+        const [moved] = next.splice(i, 1)
+        next.splice(i < j && mode !== 'pair' ? j - 1 : j, 0, {
+          ...moved,
+          group: mode === 'pair' ? list[j].group : undefined,
+        })
+        return next
       })
-      replaceItems(next)
     },
-    [items, join, replaceItems],
+    [replaceItems],
   )
+  const openMenu = useCallback((type, idx) => setDialog({ type, index: idx }), [setDialog])
+  const openEffort = useCallback((idx, j) => setDialog({ type: 'effort', index: idx, j }), [setDialog])
+  const stopRest = useCallback(() => patch({ restUntil: 0 }), [patch])
   const progress = count / (all.length || 1)
   const spotterState = allComplete ? 'pr' : resting ? 'rest' : count > 0 ? 'active' : 'idle'
   return (
@@ -273,7 +315,7 @@ export default function Training({
           <button className="icon" onClick={close} aria-label="Save and go back">
             <ArrowLeft />
           </button>
-          <Clock draft={draft} stop={() => patch({ restUntil: 0 })} onRestChange={setResting} />
+          <Clock draft={draft} stop={stopRest} onRestChange={setResting} />
           {untouched ? (
             <Button variant="secondary" disabled={!all.length} size="sm" onClick={savePlan}>
               Save plan
@@ -313,7 +355,9 @@ export default function Training({
       </div>
       <ExerciseCards
         rest={personal.rest}
-        {...{ items, history, move, editSet, patch, setDialog }}
+        onMenu={openMenu}
+        onRate={openEffort}
+        {...{ items, history, move, editSet, patch }}
       />
       <Button
         className="w-full"

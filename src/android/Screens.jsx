@@ -1,8 +1,7 @@
-import Trends from './Trends'
 import Profile from './Profile'
 import DragHandle from './DragHandle'
 import { Security } from './SignIn'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { addWeeks, format, isSameDay } from 'date-fns'
 import {
@@ -27,9 +26,12 @@ import {
   VoltHeart,
   VoltV,
 } from '@/components/motifs/VigorMotifs'
-import VolumeTracker, { breakdown } from '@/components/progress/VolumeTracker'
+import { breakdown } from '@/utils/volumeMath'
 import { cn } from '@/lib/utils'
 import { score, dateOf, dayIndex, minutes, monday, streak, todaySession, volume } from './model'
+
+const Trends = lazy(() => import('./Trends'))
+const VolumeTracker = lazy(() => import('@/components/progress/VolumeTracker'))
 
 const pulse = (ms) => {
   try {
@@ -235,7 +237,15 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
   const todayIdx = dayIndex(today)
   const plan = plans[todayIdx]
   const { draft } = personal
-  const current = useMemo(() => todaySession(history, today), [history, today])
+  const weekDays = useMemo(
+    () =>
+      plans.map((p, i) => {
+        const date = dateOf(today, i)
+        return { p, i, date, logged: todaySession(history, date), now: isSameDay(date, today) }
+      }),
+    [plans, history, today],
+  )
+  const current = weekDays[todayIdx]?.logged
   const setsToday = useMemo(
     () =>
       history
@@ -334,28 +344,23 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
         </p>
       </div>
       <div className="space-y-2">
-        {plans.map((p, i) => {
-          const date = dateOf(today, i)
-          const logged = todaySession(history, date)
-          const now = isSameDay(date, today)
-          return (
-            <DayCard
-              key={p.day}
-              p={p}
-              i={i}
-              date={date}
-              logged={logged}
-              now={now}
-              draft={draft}
-              todayIndex={todayIdx}
-              flipped={flipped === p.day}
-              onToggle={toggle}
-              onHold={holdDay}
-              onOpen={open}
-              onMove={move}
-            />
-          )
-        })}
+        {weekDays.map(({ p, i, date, logged, now }) => (
+          <DayCard
+            key={p.day}
+            p={p}
+            i={i}
+            date={date}
+            logged={logged}
+            now={now}
+            draft={draft}
+            todayIndex={todayIdx}
+            flipped={flipped === p.day}
+            onToggle={toggle}
+            onHold={holdDay}
+            onOpen={open}
+            onMove={move}
+          />
+        ))}
       </div>
       {dialog?.manage && (
         <Sheet title={dialog.manage.day + ' · Weekly schedule'} close={() => setDialog(null)}>
@@ -965,16 +970,20 @@ export function Progress({ history, today, personal, save, dialog, setDialog }) 
         </button>
       </div>
       <div className="mt-3" />
-      <VolumeTracker
-        sessions={week}
-        targets={personal.targets}
-        save={save}
-        dialog={dialog}
-        setDialog={setDialog}
-        Sheet={Sheet}
-      />
+      <Suspense fallback={null}>
+        <VolumeTracker
+          sessions={week}
+          targets={personal.targets}
+          save={save}
+          dialog={dialog}
+          setDialog={setDialog}
+          Sheet={Sheet}
+        />
+      </Suspense>
       <Stats sessions={week} />
-      <Trends history={history} from={from} records={records} />
+      <Suspense fallback={null}>
+        <Trends history={history} from={from} records={records} />
+      </Suspense>
       {records.size > 0 && <h2 className="mt-6">Personal bests</h2>}
       {Array.from(records, ([name, s]) => (
         <div key={name} className="row py-3 border-b">

@@ -154,6 +154,7 @@ const BottomNav = memo(({ activeTab, onTabChange }) => {
           return (
             <button
               key={id}
+              data-tab={id}
               className={cn('nav-item', isActive && 'active')}
               aria-current={isActive ? 'page' : undefined}
               onClick={() => onTabChange(id)}

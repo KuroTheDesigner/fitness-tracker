@@ -205,7 +205,6 @@ function AuthShell({ lines, accentLine, pose = 'neutral', voltState = 'idle', ch
           y2="306"
           stroke="#b8ffd6"
           strokeWidth="2.5"
-          strokeDasharray="48 340"
           className="auth-beam-sweep"
         />
       </svg>
