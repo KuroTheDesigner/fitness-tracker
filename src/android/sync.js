@@ -62,8 +62,11 @@ async function withGoogle(mutation, args) {
 // Each of these returns an error message, or undefined when it worked.
 export const signIn = async (username, password) =>
   begin(await client.mutation(api.users.signIn, { username, password }))
-export const signInWithGoogle = async () =>
-  begin(await withGoogle(api.users.signInWithGoogle, {}))
+export const signUp = async (name, username, password) =>
+  begin(await client.mutation(api.users.signUp, { name, username, password }))
+// Only a sign-up may create an account.
+export const signInWithGoogle = async (signUp) =>
+  begin(await withGoogle(api.users.signInWithGoogle, { signUp }))
 export const linkGoogle = async () =>
   (await withGoogle(api.users.linkGoogle, { sessionToken: session() })).error
 export const setLogin = async (username, password) =>

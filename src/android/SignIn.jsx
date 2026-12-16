@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Dumbbell, Fingerprint } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
-import { config, linkGoogle, setLogin, signIn, signInWithGoogle, unlock } from './sync'
+import { config, linkGoogle, setLogin, signIn, signInWithGoogle, signUp, unlock } from './sync'
 import { Sheet } from './Screens'
 
 const lockKey = 'vigor.lock'
@@ -28,7 +28,8 @@ function useAction(done) {
   return { busy, message, run, clear: () => setMessage('') }
 }
 
-function Login({ label, fresh, username: initial = '', submit, busy, edited }) {
+function Login({ label, fresh, named, username: initial = '', submit, busy, edited }) {
+  const [name, setName] = useState('')
   const [username, setUsername] = useState(initial)
   const [password, setPassword] = useState('')
   return (
@@ -37,9 +38,20 @@ function Login({ label, fresh, username: initial = '', submit, busy, edited }) {
       onInput={edited}
       onSubmit={(e) => {
         e.preventDefault()
-        submit(username, password)
+        submit(username, password, name)
       }}
     >
+      {named && (
+        <input
+          className="w-full"
+          required
+          autoComplete="given-name"
+          maxLength={40}
+          placeholder="First name"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      )}
       <input
         className="w-full"
         required
@@ -83,16 +95,33 @@ function Welcome({ title, children }) {
 
 export function SignIn({ connect }) {
   const { busy, message, run, clear } = useAction(connect)
+  const [fresh, setFresh] = useState(false)
+  const label = fresh ? 'Sign up' : 'Sign in'
   return (
-    <Welcome title="Sign in">
+    <Welcome title={label}>
       <Login
-        label="Sign in"
+        key={label}
+        label={label}
+        fresh={fresh}
+        named={fresh}
         busy={busy}
         edited={clear}
-        submit={(username, password) => run(() => signIn(username, password))}
+        submit={(username, password, name) =>
+          run(() => (fresh ? signUp(name, username, password) : signIn(username, password)))
+        }
       />
-      <Button variant="outline" disabled={busy} onClick={() => run(signInWithGoogle)}>
-        Continue with Google
+      <Button variant="outline" disabled={busy} onClick={() => run(() => signInWithGoogle(fresh))}>
+        {label} with Google
+      </Button>
+      <Button
+        variant="ghost"
+        disabled={busy}
+        onClick={() => {
+          clear()
+          setFresh(!fresh)
+        }}
+      >
+        {fresh ? 'I have an account' : 'New here? Sign up'}
       </Button>
       <p role="alert" className="text-red-400">
         {message}

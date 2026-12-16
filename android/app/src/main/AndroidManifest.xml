@@ -29,6 +29,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="${backend}.convex.site" android:path="${signInPath}" />
             </intent-filter>
+            <!-- Chrome opens the address above only after a tap. Without one, the page there forwards to this. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${applicationId}" android:host="callback" />
+            </intent-filter>
 
         </activity>
 

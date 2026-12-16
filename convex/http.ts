@@ -4,13 +4,21 @@ import { httpAction } from './_generated/server'
 const http = httpRouter()
 
 // Shoo sends you back to one of these pages after a Google sign-in. Android opens the app for them
-// instead, because assetlinks.json names the two apps that own this address.
-for (const path of ['/shoo/callback', '/auth/callback'])
+// instead, because assetlinks.json names the two apps that own this address. Chrome skips that when you
+// did not tap anything on the way, so the page then sends you on to the app's own scheme.
+for (const [path, app] of [
+  ['/shoo/callback', 'com.oshiogwe.fitnesstracker'],
+  ['/auth/callback', 'com.oshiogwe.fitnesstracker.dev'],
+])
   http.route({
     path,
     method: 'GET',
     handler: httpAction(
-      async () => new Response('Close this page, go back to Vigor and try again.', { headers: { 'Cache-Control': 'no-store' } }),
+      async (_ctx, request) =>
+        new Response(null, {
+          status: 302,
+          headers: { Location: `${app}://callback${new URL(request.url).search}`, 'Cache-Control': 'no-store' },
+        }),
     ),
   })
 

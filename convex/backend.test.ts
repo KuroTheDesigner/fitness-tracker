@@ -99,6 +99,28 @@ test('the website and the app keep separate Google links to one account', async 
     expect((await t.query(api.mobile.snapshot, { sessionToken: token! }))?.userId).toBe(userId)
   }
   const stranger = t.withIdentity({ subject: 'google-3' })
-  expect(await stranger.mutation(api.users.signInWithGoogle, { signUp: true })).toHaveProperty('token')
+  expect(await stranger.mutation(api.users.signInWithGoogle, { signUp: true, web: true })).toHaveProperty('token')
   expect(await stranger.mutation(api.users.linkGoogle, { sessionToken, web: true })).toHaveProperty('error')
+})
+
+test('Google sign-up makes one account, linked where you signed up', async () => {
+  const t = convexTest(schema, modules)
+  for (const web of [false, true]) {
+    const person = t.withIdentity({ subject: web ? 'on-web' : 'on-app' })
+    expect(await person.mutation(api.users.signInWithGoogle, {})).toHaveProperty('error')
+    const { token } = await person.mutation(api.users.signInWithGoogle, { signUp: true, web })
+    const account = await t.query(api.mobile.snapshot, { sessionToken: token! })
+    expect(account).toMatchObject({ google: !web, webGoogle: web, state: {} })
+    const again = await person.mutation(api.users.signInWithGoogle, { signUp: true, web })
+    expect((await t.query(api.mobile.snapshot, { sessionToken: again.token! }))?.userId).toBe(account?.userId)
+    expect(await person.mutation(api.users.signInWithGoogle, {})).toHaveProperty('token')
+  }
+  expect(await t.run((ctx) => ctx.db.query('users').collect())).toHaveLength(2)
+})
+
+test('the page after a Google sign-in forwards the answer to the app', async () => {
+  const t = convexTest(schema, modules)
+  const reply = await t.fetch('/shoo/callback?code=a%2Bb&state=c', { redirect: 'manual' })
+  expect(reply.status).toBe(302)
+  expect(reply.headers.get('Location')).toBe('com.oshiogwe.fitnesstracker://callback?code=a%2Bb&state=c')
 })
