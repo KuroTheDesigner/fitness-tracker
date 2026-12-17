@@ -1,5 +1,15 @@
 ## Product Requirements Document (Audit-Based)
 
+### Volte 2.2.0 · Android migration follow-up · 17 December 2026
+
+This supersedes the seven differences in the migration review below. The last successful username returns on sign-in. Volte leaves the password blank. Active rest can pause, resume, reset to the original duration while paused, or end. Custom exercises accept equipment details independently of the bodyweight setting. Creating one adds it to the account library even if it leaves the workout.
+
+The form guide embeds YouTube and supported video files, offers external playback and search, and graphs the heaviest set on each local training date. Progress adds Last 7 days through today and the five latest personal records. The first workout establishes a baseline.
+
+Rating a set saves a recoverable account draft with the exercise order, grouping, targets and rated rows. Offline edits retry when connected in the app. Finish writes the routine and history together. Competing edits prompt a choice. Entries blocked by a closed workout stay available on that phone for reference. Unrated inputs, rest countdowns and pictures stay on the phone. The website still uses its own draft editor.
+
+Checked with synthetic data in Chromium against in-memory Convex and a browser substitute for Android’s finished-workout uploader. A separate browser session resumed 42 kg × 8, retained a removed custom exercise and finished once for 336 kg. Checked offline reconnect, discard, username-only prefill, daily maximums, rolling sets and five recent records. A test MP4 played inline. YouTube reported the original neutral-grip press video unavailable, so the guide also offers another search. An isolated Tecno KL5 package passed foreground rest controls and Android media commands in the background. The island appearance and a live two-phone account were not verified.
+
 ### Android 1.2.1
 
 The four remaining arrows opened their pickers on the Tecno in Vigor Dev. Selecting Triceps pushdown updated Best Set to 200 kg. The workout timer displayed 3:00 and was restored to 1:30. Both muscle selectors displayed Hamstrings without clipping. The exercise filter returned matching exercises. No custom exercise or workout was saved. See best-selected.png, rest-selected.png, filter-selected.png and custom-selected.png in the evidence folder below.

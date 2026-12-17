@@ -566,18 +566,17 @@ export function Guide({ exercise: entry, library, history, close }) {
       {video.file && <video className="w-full rounded-xl" controls playsInline preload="metadata" src={video.href} />}
       {exercise.guide && <p>{exercise.guide}</p>}
       {!!exercise.secondary?.length && <p>Also works {exercise.secondary.join(', ')}</p>}
-      <a
-        className="block text-primary py-2"
-        target="_blank"
-        rel="noreferrer"
-        href={
-          video.href ||
-          'https://www.youtube.com/results?search_query=' +
-            encodeURIComponent(exercise.name + ' proper form')
-        }
-      >
-        {video.href ? 'Open video externally' : 'Find a form video on YouTube'} ›
-      </a>
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-primary py-2">
+        {video.href && <a target="_blank" rel="noreferrer" href={video.href}>Open video externally ›</a>}
+        <a
+          target="_blank"
+          rel="noreferrer"
+          href={'https://www.youtube.com/results?search_query=' +
+            encodeURIComponent(exercise.name + ' proper form')}
+        >
+          {video.href ? 'Find another form video' : 'Find a form video on YouTube'} ›
+        </a>
+      </div>
       {peaks.length > 0 && (
         <section className="panel">
           <h3>Daily max · kg</h3>

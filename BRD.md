@@ -1,5 +1,11 @@
 # Business Requirements Document (BRD)
 
+## Volte 2.2.0 · Continuity between phones · 17 December 2026
+
+A user can switch phones after a rated set syncs, keep custom exercises without finishing a workout and resume a paused rest on the same phone. Only finished workouts contribute to progress. Daily maximum weights, the last seven days and five recent personal records supplement the existing calendar views.
+
+Synthetic browser sessions verified recovery and a single finished workout, including the separate exercise library. In-memory backend tests cover isolation, duplicate uploads, offline conflicts, discard and the shared website account. The Tecno passed rest controls in an isolated install. The original neutral-grip video was unavailable from YouTube. Inline playback was checked with a test file. No test workout was saved to the everyday account.
+
 ## Personal Android release · 15 December 2026
 
 Version 1.2.1 keeps dropdown arrows clear of the right border. All six dropdowns were checked on the Tecno across Vigor and Vigor Dev, including both rest timers, both Trends selectors and both muscle selectors.

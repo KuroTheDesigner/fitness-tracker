@@ -132,7 +132,7 @@ export function finishSession(draft, owner) {
   return {
     owner,
     day: draft.day,
-    version: draft.version,
+    version: draft.version || nextVersion(draft),
     base: draft.base,
     name: draft.name,
     clientId: draft.clientId,

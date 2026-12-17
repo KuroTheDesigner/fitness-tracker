@@ -182,3 +182,13 @@ test('a delayed reply cannot overwrite later work or count a conflicting finish'
   const history = [{ id: draft.clientId, version: 'other:2' }]
   expect(finishStatus(newer, { history })).toBe('conflict')
 })
+
+test('finishing an old local draft before reconnecting still keeps the routine', () => {
+  const draft = startSession(plans[0])
+  draft.items = [draft.items[0]]
+  draft.items[0].sets = [{ weight: '15', reps: '8', effort: 'easy' }]
+  const session = finishSession(draft, 'owner')
+  expect(session.version).toBeTruthy()
+  const week = firstWeek(['MON'])
+  expect(schedule({ ...week, pending: [session] })[0].items).toMatchObject([{ count: 1 }])
+})

@@ -607,12 +607,12 @@ function Tracker() {
           <p>Your phone has {draft.items.flatMap((e) => e.sets).filter((s) => s.effort).length} rated sets.</p>
           <p>The account has {personal.conflict.draft.items.flatMap((e) => e.sets).length} rated sets.</p>
           <Button className="w-full my-3" onClick={() => {
-              if (save({
-                draft: { ...draft, base: personal.conflict.version, version: nextVersion({}) },
-                conflict: null,
-              }, { remote: true })) setTraining(true)
-            }}>
-              Keep this phone’s copy
+            if (save({
+              draft: { ...draft, base: personal.conflict.version, version: nextVersion({}) },
+              conflict: null,
+            }, { remote: true })) setTraining(true)
+          }}>
+            Keep this phone’s copy
           </Button>
           <Button className="w-full mt-2" variant="secondary" onClick={() => {
             const copy = recoverDraft(personal.conflict)
