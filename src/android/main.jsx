@@ -6,14 +6,31 @@ import '@fontsource/bebas-neue/latin-400.css'
 import '@fontsource-variable/outfit'
 import '@/index.css'
 import './phone.css'
+import { Button } from '@/components/ui/Button'
 import BottomNav from '@/components/layout/BottomNav'
 import { PlasmaV } from '@/components/motifs/VigorMotifs'
-import { cached, config, enqueue, onRestSkipped, refresh, rest, saveState, signOut } from './sync'
-import { catalog, finishSession, historyWithPending, schedule, startSession } from './model'
+import { backup, cached, config, enqueue, onRestChanged, refresh, rest, saveState, signOut } from './sync'
+import {
+  catalog,
+  dailyGuide,
+  finishSession,
+  finishStatus,
+  nextVersion,
+  firstWeek,
+  hasRatedSets,
+  historyWithPending,
+  needsBackup,
+  reconcileDraft,
+  recoverDraft,
+  planFromDraft,
+  schedule,
+  startSession,
+} from './model'
 import { Overview, Week, Progress, Details, Nutrition, Account } from './Screens'
 import { SignIn } from './SignIn'
 
 const Training = lazy(() => import('./Training'))
+const Onboarding = lazy(() => import('./Onboarding'))
 
 const tabs = ['nutrition', 'dashboard', 'workout', 'progress', 'account']
 // These settings also live in the account, so a new phone gets them back.
@@ -26,14 +43,17 @@ function Tracker() {
   const [tab, setTabState] = useState('dashboard')
   const [tabDir, setTabDir] = useState('fade')
   const [detail, setDetail] = useState(null)
-  const [training, setTraining] = useState(false)
+  const [inWorkout, setTraining] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [dialog, setDialog] = useState(null)
   const [today, setToday] = useState(() => new Date())
   const [personal, setPersonal] = useState(() =>
     snapshot ? JSON.parse(localStorage.getItem('vigor.' + snapshot.userId)) : null,
   )
   const current = useRef(personal)
+  const training = inWorkout || !!personal?.guide
   const checking = useRef(false)
+  const again = useRef(false)
   const touch = useRef(null)
   const persistTimer = useRef(0)
 
@@ -62,8 +82,30 @@ function Tracker() {
 
   const save = useCallback((patchOrFn, options) => {
     if (!current.current) return false
-    const patch = typeof patchOrFn === 'function' ? patchOrFn(current.current) : patchOrFn
+    const prev = current.current
+    const patch = typeof patchOrFn === 'function' ? patchOrFn(prev) : patchOrFn
     if (!patch) return false
+    if (!options?.remote && prev.draft && 'draft' in patch) {
+      const old = prev.draft
+      if (!patch.draft) {
+        patch.conflict = null
+        if (!patch.pending && old.version)
+          patch.discarded = [...(prev.discarded || []), {
+            clientId: old.clientId, base: old.base, version: nextVersion(old), draft: null,
+          }]
+      } else if (!options?.defer && (patch.draft.items !== old.items || patch.draft.day !== old.day) &&
+                 (old.version || hasRatedSets(patch.draft))) {
+        patch.draft = { ...patch.draft, version: nextVersion(old) }
+      }
+    }
+    if (!options?.remote && prev.guide && patch.draft && patch.draft.items !== prev.draft.items) {
+      // Share routine edits with the guide separately from the rated sets.
+      patch.plans = planFromDraft(prev.plans, patch.draft)
+    }
+    // A legacy account with no schedule only saves a week on its first actual plan edit.
+    if (!prev.week && !patch.week && !patch.dirty && (patch.active || patch.plans)) {
+      patch.week = schedule(prev).map(({ day, name, active }) => ({ day, name, active }))
+    }
     const edited = Object.keys(patch).filter((key) => synced.includes(key))
     const dirty = [...new Set([...(current.current.dirty || []), ...edited])]
     const next = { ...current.current, dirty, ...patch }
@@ -90,6 +132,7 @@ function Tracker() {
     try {
       localStorage.setItem('vigor.' + next.userId, JSON.stringify(next))
     } catch {
+      current.current = prev
       setError('Phone storage full. Free space to keep logging.')
       return false
     }
@@ -98,7 +141,7 @@ function Tracker() {
   }, [])
 
   const load = useCallback(
-    (data) => {
+    (data, sent) => {
       if (!data) {
         if (persistTimer.current) {
           clearTimeout(persistTimer.current)
@@ -125,52 +168,119 @@ function Tracker() {
         }
       }
       const local = current.current
+      if (local.draft?.restUntil && !local.draft.restId)
+        local.draft = { ...local.draft, restId: crypto.randomUUID() }
       const remote = data.state || {}
       // A setting stays unsaved until the account holds exactly what this phone holds.
       const dirty = synced.filter((key) => {
+        if (key === 'plans' && local.guide && !data.setup) return false
+        if (!local.week && !local.dirty?.includes(key) && (key === 'plans' || key === 'active')) return false
         const mine = JSON.stringify(local[key])
         if (mine === undefined || mine === remote[key]) return false
         return remote[key] === undefined || local.dirty?.includes(key)
       })
+      const pending = []
+      const rejected = [...(local.rejected || [])]
+      for (const p of local.pending) {
+        const status = finishStatus(p, data)
+        if (status === 'pending') pending.push(p)
+        if (status === 'conflict') rejected.push(p)
+      }
       const next = {
-        dirty,
-        pending: local.pending.filter((p) => !data.history.some((s) => s.id === p.clientId)),
+        dirty, pending, rejected,
       }
       for (const key of synced)
         if (remote[key] !== undefined && !dirty.includes(key)) next[key] = JSON.parse(remote[key])
-      if (!local.week && !next.week) {
-        const week = schedule(local)
-        next.week = week.map(({ day, name, active }) => ({ day, name, active }))
-        next.plans = Object.fromEntries(week.map((p) => [p.day, p.items]))
-        next.dirty = [...new Set([...dirty, 'week', 'plans'])]
+      if (sent?.userId === local.userId) {
+        next.custom = local.custom?.filter((e) => !sent.custom?.includes(e))
+        next.discarded = local.discarded?.filter((d) => !sent.discarded?.includes(d))
+        if (sent.discarded?.some((d) => data.drafts?.some((row) => row.clientId === d.clientId)))
+          setError('Another phone changed this workout. Its newer copy was kept.')
       }
-      if (!save(next)) setPersonal(current.current)
+      Object.assign(next, reconcileDraft({ ...local, ...next }, data, sent))
+      if (next.draft === null || next.conflict) {
+        setDialog(null)
+        setTraining(false)
+      }
+      const guide = data.setup && data.setup !== 'choose' ? data.setup : null
+      if (guide) {
+        const latest = dailyGuide(guide)
+        const mine = local.guide && dailyGuide(local.guide)
+        next.guide =
+          mine && mine.day === latest.day
+            ? { ...latest, steps: [...new Set([...mine.steps, ...latest.steps])] }
+            : latest
+        if (next.guide.steps.length > latest.steps.length && !dirty.includes('plans')) dirty.push('plans')
+        if (!(next.draft || local.draft) || next.draft === null) {
+          const plan = schedule({ ...local, ...next }).find((p) => p.day === guide.day)
+          next.draft = startSession(plan)
+        }
+      } else if (local.guide) {
+        next.guide = null
+        // Keep real set entries available through Resume workout, without logging a tutorial.
+        if (!local.draft?.items.some((e) => e.sets.some((s) => s.weight || s.reps || s.effort)))
+          next.draft = null
+        setDialog(null)
+        setTabState('dashboard')
+      }
+      if (!save(next, { remote: true })) {
+        current.current = { ...local, ...next }
+        setPersonal(current.current)
+      }
       setSnapshot(data)
     },
     [save],
   )
 
   const check = useCallback(
-    async (submit = true) => {
-      if (checking.current) return
-      checking.current = true
+    async (submit = true, transition) => {
+      if (checking.current) {
+        if (!transition) {
+          again.current = true
+          return
+        }
+        await checking.current
+      }
+      let release
+      checking.current = new Promise((resolve) => {
+        release = resolve
+      })
       if (submit) setState(navigator.onLine ? 'Checking' : 'Offline')
       try {
         flushPersist()
         if (submit) for (const session of current.current?.pending || []) await enqueue(session)
-        const edits = current.current?.dirty || []
-        if (edits.length)
+        const local = current.current
+        const sent = needsBackup(local) ? local : null
+        if (sent) await backup(sent)
+        if (local !== null && local?.userId !== current.current?.userId) return
+        const edits = local?.dirty || []
+        if (transition) {
+          const { state, onboarding } = transition
           await saveState(
-            Object.fromEntries(edits.map((key) => [key, JSON.stringify(current.current[key])])),
+            Object.fromEntries(Object.entries(state).map(([k, v]) => [k, JSON.stringify(v)])),
+            onboarding,
+          )
+        } else if (edits.length)
+          await saveState(
+            Object.fromEntries(edits.map((key) => [key, JSON.stringify(local[key])])),
+            local.guide && edits.includes('plans')
+              ? { action: 'progress', guide: dailyGuide(local.guide) }
+              : undefined,
           )
         const data = await refresh()
-        load(data)
+        load(data, sent)
         setState('Synced')
       } catch (e) {
         setState('Offline')
+        if (transition) setError('Could not save setup. Check your connection and try again.')
         if (e.name === 'QuotaExceededError') setError('Storage full. Free space to update your history.')
       } finally {
         checking.current = false
+        release()
+        if (again.current) {
+          again.current = false
+          queueMicrotask(() => check(false))
+        }
       }
     },
     [flushPersist, load],
@@ -180,7 +290,9 @@ function Tracker() {
     load(cached())
     const syncDate = () => {
       const now = new Date()
-      setToday((prev) => (prev.toDateString() === now.toDateString() ? prev : now))
+      setToday((prev) =>
+        prev.toDateString() === now.toDateString() && prev.getUTCDate() === now.getUTCDate() ? prev : now,
+      )
     }
     const resume = () => {
       syncDate()
@@ -193,7 +305,7 @@ function Tracker() {
       syncDate()
       if (
         navigator.onLine &&
-        (current.current?.pending.length || current.current?.dirty?.length || ++ticks % 10 === 0)
+        (needsBackup(current.current) || current.current?.pending.length || current.current?.dirty?.length || ++ticks % 10 === 0)
       )
         check(false)
     }, 6000)
@@ -235,6 +347,18 @@ function Tracker() {
     }
   }, [load, check, flushPersist])
 
+  const version = personal?.draft?.version
+  const customCount = personal?.custom?.length
+  const discardedCount = personal?.discarded?.length
+  useEffect(() => {
+    if (needsBackup(current.current)) check(false)
+  }, [version, customCount, discardedCount, check])
+
+  const unsyncedSteps = personal?.guide && personal.dirty?.includes('plans') ? personal.guide.steps.length : 0
+  useEffect(() => {
+    if (unsyncedSteps) check(false)
+  }, [unsyncedSteps, check])
+
   useEffect(() => {
     document.body.classList.toggle('overlay-open', !!dialog)
     return () => document.body.classList.remove('overlay-open')
@@ -244,6 +368,7 @@ function Tracker() {
     const listener = App.addListener('backButton', () => {
       if (dialog) setDialog(dialog.from || null)
       else if (detail) setDetail(null)
+      else if (current.current?.guide) App.minimizeApp()
       else if (training) setTraining(false)
       else if (tab !== 'dashboard') setTab('dashboard')
       else App.minimizeApp()
@@ -257,36 +382,37 @@ function Tracker() {
     window.scrollTo(0, 0)
   }, [tab, detail, training])
 
-  const restUntil = personal?.draft?.restUntil
+  // Island changes keep the same command ID. Only local controls restart the service.
+  const restId = personal?.draft?.restId
   useEffect(() => {
-    rest(restUntil)
-  }, [restUntil])
-
-  useEffect(() => {
-    const listener = onRestSkipped(() => {
-      const { draft } = current.current || {}
-      if (draft) save({ draft: { ...draft, restUntil: 0 } })
-    })
+    const apply = (event) => {
+      const draft = current.current?.draft
+      if (event?.id && event.id === draft?.restId)
+        save({ draft: { ...draft, restUntil: event.until, restPaused: event.paused } })
+    }
+    const listener = onRestChanged(apply)
+    rest(current.current?.draft || undefined).then(apply)
     return () => {
       listener.then((l) => l.remove())
     }
-  }, [save])
+  }, [restId, save])
 
   const pWeek = personal?.week
   const pActive = personal?.active
   const pPlans = personal?.plans
+  const custom = personal?.custom
   const pPending = personal?.pending
   const plans = useMemo(
-    () => (pPlans ? schedule({ week: pWeek, active: pActive, plans: pPlans }) : null),
-    [pWeek, pActive, pPlans],
+    () => (pPlans ? schedule({ week: pWeek, active: pActive, plans: pPlans, pending: pPending }) : null),
+    [pWeek, pActive, pPlans, pPending],
   )
   const history = useMemo(
     () => (snapshot && pPending ? historyWithPending(snapshot, pPending) : []),
     [snapshot, pPending],
   )
   const library = useMemo(
-    () => (snapshot && pPlans ? catalog(snapshot, { plans: pPlans }) : []),
-    [snapshot, pPlans],
+    () => (snapshot && pPlans ? catalog(snapshot, { plans: pPlans, custom }) : []),
+    [snapshot, pPlans, custom],
   )
 
   const start = useCallback(
@@ -301,10 +427,25 @@ function Tracker() {
   if (!snapshot) return <SignIn connect={() => check()} />
 
   const { draft, pending } = personal
-  const routine = () => ({
-    ...personal.plans,
-    [draft.day]: draft.items.map(({ sets, ...e }) => ({ ...e, count: sets.length })),
-  })
+  const routine = () => planFromDraft(personal.plans, draft)
+  const setup = async (chosen) => {
+    if (submitting) return
+    setSubmitting(true)
+    setError('')
+    try {
+      if (chosen) {
+        const { day, ...state } = firstWeek(chosen)
+        await check(false, { state, onboarding: { action: 'start', guide: dailyGuide({ day }) } })
+      } else {
+        await check(false, {
+          state: { plans: routine() },
+          onboarding: { action: 'finish', guide: dailyGuide(personal.guide) },
+        })
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
   const savePlan = () => {
     if (save({ draft: null, plans: routine() })) setTraining(false)
   }
@@ -313,7 +454,7 @@ function Tracker() {
     const session = finishSession(draft, snapshot.userId)
     const next = [...pending, session]
     // One durable local write swaps the live draft for the finished session.
-    if (!save({ draft: null, pending: next, plans: routine() })) return
+    if (!save({ draft: null, pending: next })) return
     setTraining(false)
     setDialog(null)
     setDetail(session.clientId)
@@ -326,6 +467,12 @@ function Tracker() {
   }
   const logout = async () => {
     try {
+      if (checking.current) await checking.current
+      if (needsBackup(current.current)) await check(false)
+      if (needsBackup(current.current)) {
+        setError('Connect to sync your workout before signing out.')
+        return
+      }
       await signOut()
       load(null)
     } catch {
@@ -346,6 +493,13 @@ function Tracker() {
     dialog,
     setDialog,
   }
+
+  if (snapshot.setup === 'choose' && !personal.week && !draft && !history.length)
+    return (
+      <Suspense fallback={null}>
+        <Onboarding key={snapshot.userId} start={setup} busy={submitting} error={error} logout={logout} />
+      </Suspense>
+    )
 
   const renderPage = () => {
     switch (tab) {
@@ -371,7 +525,7 @@ function Tracker() {
     }
   }
 
-  const status = pending.length
+  const status = needsBackup(personal) ? (state === 'Offline' ? 'Offline' : 'Saving…') : pending.length
     ? pending.length + ' queued'
     : state === 'Synced'
       ? 'Synced'
@@ -420,18 +574,10 @@ function Tracker() {
             {config.debug && <span className="brand-dev">DEV</span>}
           </b>
           <button
-            className={
-              'status ' + (state === 'Offline' ? 'is-offline' : syncing ? 'is-syncing' : '')
-            }
+            className={'status ' + (state === 'Offline' ? 'is-offline' : syncing ? 'is-syncing' : '')}
             onClick={() => check()}
           >
-            {state === 'Offline' ? (
-              <CloudOff />
-            ) : syncing ? (
-              <RefreshCw />
-            ) : (
-              <CloudCheck />
-            )}
+            {state === 'Offline' ? <CloudOff /> : syncing ? <RefreshCw /> : <CloudCheck />}
             {status}
           </button>
         </header>
@@ -442,11 +588,51 @@ function Tracker() {
           <X size={16} className="shrink-0" />
         </button>
       )}
-      {training && draft ? (
-        <div key="training" className="view-stage view-up">
+      {personal.rejected?.length > 0 && (
+        <section className="panel">
+          <h2>Workout changed on another phone</h2>
+          <p>These entries from {personal.rejected[0].name} stayed on this phone. They are excluded from history.</p>
+          {personal.rejected[0].items.map((item, i) => item.sets.length > 0 && (
+            <p key={i}><b>{item.name}</b> · {item.sets.map((s) =>
+              (s.weight ? s.weight + ' kg × ' : '') + (s.reps || '–') + ' (' + (s.effort || 'unrated') + ')').join(', ')}</p>
+          ))}
+          <button className="status mt-3" onClick={() => save({ rejected: personal.rejected.slice(1) })}>
+            Dismiss local copy
+          </button>
+        </section>
+      )}
+      {personal.conflict && draft ? (
+        <section className="panel">
+          <h2>Workout changed on another phone</h2>
+          <p>Your phone has {draft.items.flatMap((e) => e.sets).filter((s) => s.effort).length} rated sets.</p>
+          <p>The account has {personal.conflict.draft.items.flatMap((e) => e.sets).length} rated sets.</p>
+          <Button className="w-full my-3" onClick={() => {
+            if (save({
+              draft: { ...draft, base: personal.conflict.version, version: nextVersion({}) },
+              conflict: null,
+            }, { remote: true })) setTraining(true)
+          }}>
+            Keep this phone’s copy
+          </Button>
+          <Button className="w-full mt-2" variant="secondary" onClick={() => {
+            const copy = recoverDraft(personal.conflict)
+            if (save({ draft: copy, conflict: null }, { remote: true })) {
+              setDialog(null)
+              setTraining(!!copy)
+            }
+          }}>
+            Use account copy
+          </Button>
+        </section>
+      ) : training && draft ? (
+        <div key="training" className="view-stage view-up" inert={submitting}>
           <Suspense fallback={null}>
             <Training
               {...props}
+              guide={personal.guide && dailyGuide(personal.guide)}
+              completeGuide={() => setup()}
+              submitting={submitting}
+              logout={logout}
               finish={finish}
               savePlan={savePlan}
               close={() => {

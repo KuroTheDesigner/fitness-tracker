@@ -1,18 +1,76 @@
 import { expect, test } from 'vitest'
 import { muscleCredits } from '@/utils/volumeMath'
-import { finishSession, historyWithPending, schedule, startSession, streak } from './model'
+import {
+  dailyGuide,
+  dailyMax,
+  draftWrite,
+  formVideo,
+  needsBackup,
+  recentRecords,
+  reconcileDraft,
+  recoverDraft,
+  restCommand,
+  rollingStart,
+  finishSession,
+  finishStatus,
+  guideDetails,
+  nextVersion,
+  firstWeek,
+  historyWithPending,
+  planFromDraft,
+  schedule,
+  startSession,
+  streak,
+} from './model'
 
-const plans = schedule({ plans: {}, active: {} }) // Monday, Wednesday, Friday
+const plans = schedule(firstWeek(['MON', 'WED', 'FRI']))
 const on = (day) => ({ completedAt: new Date(2026, 11, day, 18).getTime() })
 const wednesday = new Date(2026, 11, 16, 9)
 
-test('a new account trains three days a week', () => {
+test('no training or exercises are assigned before the user confirms days', () => {
+  const blank = schedule({ plans: {}, active: {} })
+  expect(blank).toHaveLength(7)
+  expect(blank.every((p) => !p.active && !p.items.length)).toBe(true)
+  expect(() => firstWeek([])).toThrow()
+  expect(() => firstWeek(['INVALID'])).toThrow()
+})
+
+test('the balanced preset only schedules three days when selected', () => {
   expect(plans.filter((p) => p.active).map((p) => p.day + p.name)).toEqual([
     'MONWorkout A',
     'WEDWorkout B',
     'FRIWorkout C',
   ])
   expect(new Set(plans.map((p) => p.name)).size).toBe(7)
+})
+
+test('custom days use the original rotation, sets, targets, rest and next available day', () => {
+  const week = firstWeek(['TUE', 'SUN', 'SUN'], wednesday)
+  expect(week.day).toBe('SUN')
+  expect(firstWeek(['TUE'], wednesday).day).toBe('TUE')
+  expect(firstWeek(['WED', 'FRI'], wednesday).day).toBe('WED')
+  expect(week.plans.MON).toEqual([])
+  expect(week.plans.SUN).toMatchObject([
+    { name: 'Neutral Grip Dumbbell Press', count: 3, target: '8-12', rest: 90 },
+    { name: '3 Point Dumbbell Row', count: 3, target: '8-12', rest: 90 },
+    { name: 'Dumbbell Romanian Deadlift', count: 2, target: '10-15', rest: 75 },
+  ])
+  expect(week.plans.TUE[0].name).toBe('3 Point Dumbbell Row')
+  const draft = startSession(schedule(week)[6])
+  draft.items[0].sets.push({ reps: 12 })
+  const saved = planFromDraft(week.plans, draft)
+  expect(saved.SUN[0].count).toBe(4)
+  expect(saved.SUN[0]).not.toHaveProperty('sets')
+})
+
+test('unfinished checklist resets at UTC midnight without changing the guided day', () => {
+  const guide = { day: 'SUN', date: '2026-12-17', steps: ['add'] }
+  expect(dailyGuide(guide, new Date('2026-12-17T23:59Z'))).toEqual(guide)
+  expect(dailyGuide(guide, new Date('2026-12-18T00:00Z'))).toEqual({
+    ...guide,
+    steps: [],
+    date: '2026-12-18',
+  })
 })
 
 test('rest days keep a streak and missed training days end it', () => {
@@ -26,7 +84,9 @@ test('a finished workout keeps its details and marks one best set once there is 
   const draft = startSession({
     day: 'MON',
     name: 'Workout A',
-    items: [{ name: 'Landmine press', muscle: 'Shoulders', secondary: ['Chest'], video: 'https://x.y', count: 3 }],
+    items: [
+      { name: 'Landmine press', muscle: 'Shoulders', secondary: ['Chest'], video: 'https://x.y', count: 3 },
+    ],
   })
   draft.items[0].sets = [
     { weight: '20', reps: '8', effort: 'ideal' },
@@ -44,5 +104,91 @@ test('a finished workout keeps its details and marks one best set once there is 
 })
 
 test('a muscle counts once per set', () => {
-  expect([...muscleCredits('Chest', ['Triceps', 'Chest'])]).toEqual([['Chest', 1], ['Triceps', 0.5]])
+  expect([...muscleCredits('Chest', ['Triceps', 'Chest'])]).toEqual([
+    ['Chest', 1],
+    ['Triceps', 0.5],
+  ])
+})
+
+test('guide videos only embed verified YouTube hosts and IDs', () => {
+  const id = 'W3M3pIsN_8k'
+  for (const url of ['https://youtu.be/', 'https://www.youtube.com/watch?v=', 'https://m.youtube.com/shorts/'])
+    expect(formVideo(url + id).embed).toContain('/embed/' + id)
+  expect(formVideo('https://bad.youtube.com/watch?v=' + id).embed).toBeUndefined()
+  expect(formVideo('javascript:alert(1)')).toEqual({})
+  expect(formVideo('https://example.org/form.mp4').file).toBe(true)
+})
+
+test('daily maximum uses weight across sessions, recent records use completed history only', () => {
+  const history = Array.from({ length: 8 }, (_, i) => ({
+    ...on(16 - i),
+    sets: [{ name: 'Press', weight: 10 + i, reps: 8, pr: i < 6 }],
+  }))
+  history.push({ ...on(16), sets: [{ name: 'Press', weight: 42, reps: 1 }] })
+  expect(dailyMax(history, 'Press').at(-1).weight).toBe(42)
+  expect(recentRecords(history)).toHaveLength(5)
+  expect(recentRecords(history)[0].weight).toBe(10)
+  expect(rollingStart(wednesday)).toEqual(new Date(2026, 11, 10))
+})
+
+test('pause preserves milliseconds, resume gives a new deadline and reset waits at full duration', () => {
+  const start = restCommand(30000, 30000, false, 5000)
+  const paused = restCommand(start.restTotal, start.restUntil - 6543, true)
+  expect(paused).toMatchObject({ restPaused: 28457, restUntil: 0 })
+  expect(restCommand(paused.restTotal, paused.restPaused, false, 50000).restUntil).toBe(78457)
+  expect(restCommand(paused.restTotal, paused.restTotal, true).restPaused).toBe(30000)
+  expect(restCommand(0)).toMatchObject({ restUntil: 0, restPaused: 0 })
+})
+
+test('offline draft recovery preserves gaps, rejects stale edits and ignores queued finishes', () => {
+  const draft = startSession(plans[0])
+  draft.items[0].sets = [{ reps: '2' }, { weight: '35', reps: '8', effort: 'ideal' }, {}]
+  const empty = { pending: [] }
+  const data = { history: [], drafts: [] }
+  const legacy = reconcileDraft({ ...empty, draft }, data)
+  expect(needsBackup(legacy)).toBe(true)
+  const row = draftWrite(legacy.draft)
+  data.drafts = [row]
+  const restored = recoverDraft(row)
+  expect(restored.items[0].sets).toEqual([{}, draft.items[0].sets[1], {}])
+  expect(needsBackup({ draft: restored })).toBe(false)
+  expect(reconcileDraft(empty, data).draft).toEqual(restored)
+  expect(reconcileDraft({ pending: [row] }, data)).toEqual({})
+  expect(reconcileDraft({ ...empty, discarded: [row] }, data)).toEqual({})
+  const newer = { ...empty, draft: { ...legacy.draft, version: 'next' } }
+  expect(reconcileDraft(newer, data, legacy).draft).toMatchObject({ base: row.version, version: 'next' })
+  expect(reconcileDraft(newer, data).conflict).toBe(row)
+  expect(reconcileDraft({ ...empty, draft: restored }, { ...data, drafts: [] }).draft).toBeNull()
+})
+
+test('an existing plan picks up library form links without replacing its own', () => {
+  const library = [{ name: 'Row', video: 'https://example.org/row.mp4', equipment: 'Bar' }]
+  expect(guideDetails({ name: 'Row' }, library)).toEqual(library[0])
+  expect(guideDetails({ name: 'Row', video: 'my link' }, library).video).toBe('my link')
+})
+
+test('a delayed reply cannot overwrite later work or count a conflicting finish', () => {
+  const draft = { ...startSession(plans[0]), version: 'phone:1' }
+  const data = { history: [], drafts: [draftWrite(draft)] }
+  const newer = { ...draft, version: nextVersion(draft) }
+  newer.items[0].sets[0] = { weight: '9', reps: '6', effort: 'ideal' }
+  expect(finishStatus(newer, data)).toBe('pending')
+  expect(finishStatus({ ...newer, version: 'other:2' }, data)).toBe('conflict')
+  const closed = { history: [], drafts: [], discarded: [draft.clientId] }
+  expect(finishStatus(newer, closed)).toBe('conflict')
+  const local = reconcileDraft({ draft: newer, pending: [] }, closed)
+  expect(local.draft).toBeNull()
+  expect(local.rejected[0].items[0].sets[0].weight).toBe('9')
+  const history = [{ id: draft.clientId, version: 'other:2' }]
+  expect(finishStatus(newer, { history })).toBe('conflict')
+})
+
+test('finishing an old local draft before reconnecting still keeps the routine', () => {
+  const draft = startSession(plans[0])
+  draft.items = [draft.items[0]]
+  draft.items[0].sets = [{ weight: '15', reps: '8', effort: 'easy' }]
+  const session = finishSession(draft, 'owner')
+  expect(session.version).toBeTruthy()
+  const week = firstWeek(['MON'])
+  expect(schedule({ ...week, pending: [session] })[0].items).toMatchObject([{ count: 1 }])
 })

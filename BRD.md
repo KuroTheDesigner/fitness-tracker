@@ -1,5 +1,11 @@
 # Business Requirements Document (BRD)
 
+## Volte 2.2.0 · Continuity between phones · 17 December 2026
+
+A user can switch phones after a rated set syncs, keep custom exercises without finishing a workout and resume a paused rest on the same phone. Only finished workouts contribute to progress. Daily maximum weights, the last seven days and five recent personal records supplement the existing calendar views.
+
+Synthetic browser sessions verified recovery and a single finished workout, including the separate exercise library. In-memory backend tests cover isolation, duplicate uploads, offline conflicts, discard and the shared website account. The Tecno passed rest controls in an isolated install. The original neutral-grip video was unavailable from YouTube. Inline playback was checked with a test file. No test workout was saved to the everyday account.
+
 ## Personal Android release · 15 December 2026
 
 Version 1.2.1 keeps dropdown arrows clear of the right border. All six dropdowns were checked on the Tecno across Vigor and Vigor Dev, including both rest timers, both Trends selectors and both muscle selectors.
@@ -187,6 +193,16 @@ Fitness Tracker V1 — UX/Product Expansion Plan (sample-screen aligned)
 
 ### Bottom navigation acceptance (2026-12-15)
 In isolated 360 px Chromium previews with web and phone styles, each tab selected the correct destination. Only the current icon animated, with over five seconds of rest between gestures. With reduced motion enabled, the current tab remained distinct without movement.
+
+### Volte 2.1.0 onboarding acceptance · 17 December 2026
+
+BR-17 and the onboarding part of BR-18 are restored on Android. New accounts choose their own schedule and complete the guided workout before normal navigation. Older accounts skip setup even without a plan. An existing Monday, Wednesday and Friday schedule is indistinguishable from one a user chose, so all existing schedules remain intact.
+
+The browser test confirmed custom days, recovery after clearing phone storage, completion without a history entry and returning sign-in. Automated tests covered Google and password accounts, old accounts with no schedule and the daily reset. See [PRD.md](PRD.md) for rollout evidence and the migration review.
+
+### Volte 2.0.1 onboarding review · 17 December 2026
+
+BR-17 and the onboarding part of BR-18 remain unmet on Android. Sign-up returned in 1.4.0 without workout-day selection or the first-workout guide. The earlier onboarding acceptance results cover the website. The Android schedule test confirms that new users get a preset plan.
 
 ### Volte 2.0.0 GPU-layered multi-part animation restoration · 17 December 2026
 

@@ -13,7 +13,9 @@ import android.os.*;
 // The "album art" is the seconds left.
 public class RestTimer extends Service {
     private static final int COUNTDOWN = 1, OVER = 2, RATE = 8000;
-    static Runnable skipped = () -> {};
+    static Runnable changed = () -> {};
+    private long until, paused, total;
+    private String command;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private NotificationManager notifications;
     private MediaSession session;
@@ -33,12 +35,14 @@ public class RestTimer extends Service {
         session = new MediaSession(this, "rest");
         session.setSessionActivity(open());
         session.setCallback(new MediaSession.Callback() {
-            @Override public void onSkipToNext() {
-                skipped.run();
-                stopSelf();
+            @Override public void onSkipToNext() { update(0, 0); }
+            @Override public void onPause() {
+                if (paused == 0) update(0, Math.max(0, until - System.currentTimeMillis()));
             }
-            // The island always shows a pause button.
-            @Override public void onPause() { onSkipToNext(); }
+            @Override public void onPlay() {
+                if (paused > 0) update(System.currentTimeMillis() + paused, 0);
+            }
+            @Override public void onSkipToPrevious() { update(0, total); }
         });
         // No audio focus is asked for, so your music keeps playing.
         silence = new AudioTrack.Builder()
@@ -54,22 +58,46 @@ public class RestTimer extends Service {
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
-        long until = intent.getLongExtra("until", 0);
-        long left = Math.max(0, until - System.currentTimeMillis());
-        session.setPlaybackState(new PlaybackState.Builder().setActions(PlaybackState.ACTION_SKIP_TO_NEXT)
-            .setState(PlaybackState.STATE_PLAYING, 0, 1).build());
-        session.setActive(true);
+        command = intent.getStringExtra("id");
+        total = intent.getLongExtra("total", 0);
         startForeground(COUNTDOWN, resting());
         notifications.cancel(OVER);
-        silence.play();
-        awake.acquire(left + 5000);
-        handler.removeCallbacksAndMessages(null);
-        tick(until, left);
+        update(intent.getLongExtra("until", 0), intent.getLongExtra("paused", 0));
         return START_NOT_STICKY;
     }
 
-    private void tick(long until, long total) {
-        long left = until - System.currentTimeMillis();
+    private void update(long end, long held) {
+        until = end;
+        paused = held;
+        getSharedPreferences("rest", MODE_PRIVATE).edit().putString("id", command)
+            .putLong("until", until).putLong("paused", paused).apply();
+        changed.run();
+        handler.removeCallbacksAndMessages(null);
+        if (until == 0 && paused == 0) {
+            stopSelf();
+            return;
+        }
+        long left = paused > 0 ? paused : Math.max(0, until - System.currentTimeMillis());
+        total = Math.max(total, left);
+        boolean playing = paused == 0;
+        session.setPlaybackState(new PlaybackState.Builder()
+            .setActions(PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS |
+                PlaybackState.ACTION_PLAY_PAUSE | (playing ? PlaybackState.ACTION_PAUSE : PlaybackState.ACTION_PLAY))
+            .setState(playing ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED,
+                total - left, playing ? 1 : 0).build());
+        session.setActive(true);
+        if (playing) {
+            silence.play();
+            awake.acquire(left + 5000);
+        } else {
+            silence.pause();
+            if (awake.isHeld()) awake.release();
+        }
+        tick();
+    }
+
+    private void tick() {
+        long left = paused > 0 ? paused : until - System.currentTimeMillis();
         if (left <= 0) {
             notifications.notify(OVER, show("rest").setContentTitle("Rest over")
                 .setContentText("Start your next set.").setAutoCancel(true).build());
@@ -84,7 +112,7 @@ public class RestTimer extends Service {
             .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, dial(seconds, (float) left / total)).build());
         // The island reads the new picture only when the notification changes.
         notifications.notify(COUNTDOWN, resting());
-        handler.postDelayed(() -> tick(until, total), (left - 1) % 1000 + 1);
+        if (paused == 0) handler.postDelayed(this::tick, (left - 1) % 1000 + 1);
     }
 
     private static Bitmap dial(long seconds, float part) {
@@ -111,7 +139,7 @@ public class RestTimer extends Service {
         handler.removeCallbacksAndMessages(null);
         silence.release();
         session.release();
-        awake.release();
+        if (awake.isHeld()) awake.release();
     }
 
     private Notification resting() {

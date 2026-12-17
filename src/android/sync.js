@@ -1,5 +1,6 @@
-import { registerPlugin } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import { ConvexHttpClient } from 'convex/browser'
+import { draftWrite } from './model'
 import { api } from '../../convex/_generated/api'
 
 const native = registerPlugin('WorkoutSync')
@@ -54,8 +55,11 @@ export async function signInWithBiometrics() {
 }
 
 // Counts down in a notification and alerts at the end, even with the app closed.
-export const rest = (until) => native.rest({ until: until || 0 }).catch(() => {})
-export const onRestSkipped = (listener) => native.addListener('restSkipped', listener)
+export const rest = ({ restId, restUntil, restPaused, restTotal } = {}) =>
+  native.rest({ id: restId || '', until: restUntil || 0, paused: restPaused || 0, total: restTotal || 0 })
+    .catch(() => {})
+export const onRestChanged = (listener) =>
+  Capacitor.isNativePlatform() ? native.addListener('restChanged', listener) : Promise.resolve({ remove() {} })
 
 function begin({ token, error }) {
   if (token) {
@@ -110,8 +114,8 @@ export async function signOut() {
   await native.clearGoogle().catch(() => {})
 }
 
-export const saveState = (state) =>
-  client.mutation(api.mobile.saveState, { sessionToken: session(), state })
+export const saveState = (state, onboarding) =>
+  client.mutation(api.mobile.saveState, { sessionToken: session(), state, onboarding })
 
 export async function refresh() {
   const sessionToken = session()
@@ -128,6 +132,8 @@ export async function refresh() {
     }
     return null
   }
+  if (snapshot.username) localStorage.setItem('vigor.lastUsername', snapshot.username)
+  else localStorage.removeItem('vigor.lastUsername')
   // Never acknowledge an upload until the cloud copy is cached.
   localStorage.setItem(cacheKey, JSON.stringify(snapshot))
   return snapshot
@@ -135,3 +141,14 @@ export async function refresh() {
 
 export const enqueue = (workout) =>
   native.enqueue({ args: { ...workout, sessionToken: session() } })
+
+export async function backup(personal) {
+  const { userId: owner, draft, discarded = [], custom = [], conflict } = personal
+  const auth = { sessionToken: session(), owner }
+  if (draft?.version && draft.version !== draft.base && !conflict)
+    await client.mutation(api.mobile.saveDraft, { ...auth, ...draftWrite(draft) })
+  for (const change of discarded)
+    await client.mutation(api.mobile.saveDraft, { ...auth, ...change })
+  for (const exercise of custom)
+    await client.mutation(api.mobile.saveExercise, { ...auth, exercise })
+}

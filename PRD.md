@@ -1,5 +1,15 @@
 ## Product Requirements Document (Audit-Based)
 
+### Volte 2.2.0 · Android migration follow-up · 17 December 2026
+
+This supersedes the seven differences in the migration review below. The last successful username returns on sign-in. Volte leaves the password blank. Active rest can pause, resume, reset to the original duration while paused, or end. Custom exercises accept equipment details independently of the bodyweight setting. Creating one adds it to the account library even if it leaves the workout.
+
+The form guide embeds YouTube and supported video files, offers external playback and search, and graphs the heaviest set on each local training date. Progress adds Last 7 days through today and the five latest personal records. The first workout establishes a baseline.
+
+Rating a set saves a recoverable account draft with the exercise order, grouping, targets and rated rows. Offline edits retry when connected in the app. Finish writes the routine and history together. Competing edits prompt a choice. Entries blocked by a closed workout stay available on that phone for reference. Unrated inputs, rest countdowns and pictures stay on the phone. The website still uses its own draft editor.
+
+Checked with synthetic data in Chromium against in-memory Convex and a browser substitute for Android’s finished-workout uploader. A separate browser session resumed 42 kg × 8, retained a removed custom exercise and finished once for 336 kg. Checked offline reconnect, discard, username-only prefill, daily maximums, rolling sets and five recent records. A test MP4 played inline. YouTube reported the original neutral-grip press video unavailable, so the guide also offers another search. An isolated Tecno KL5 package passed foreground rest controls and Android media commands in the background. The island appearance and a live two-phone account were not verified.
+
 ### Android 1.2.1
 
 The four remaining arrows opened their pickers on the Tecno in Vigor Dev. Selecting Triceps pushdown updated Best Set to 200 kg. The workout timer displayed 3:00 and was restored to 1:30. Both muscle selectors displayed Hamstrings without clipping. The exercise filter returned matching exercises. No custom exercise or workout was saved. See best-selected.png, rest-selected.png, filter-selected.png and custom-selected.png in the evidence folder below.
@@ -309,6 +319,40 @@ Device evidence is local under `audit_artifacts/android-20261215/`. See `offline
 The selected icon grows by about 10 px and performs one short gesture every six seconds. Nutrition cuts and lifts a bite, Dashboard lights its tiles, Workout lifts a weight, Progress traces an upward line and Account nods. Reduced motion keeps the static highlight.
 
 Verified all five selections, fixed labels, unchanged bar height and reduced motion in isolated 360 px Chromium previews with web and phone styles. Device testing remains separate.
+
+### Volte 2.1.0 · Android onboarding · 17 December 2026
+
+New password and Google accounts start with a welcome screen, a choice of two, three or four training days and an editable week. The three-day option is initially highlighted as on the original website. No schedule is saved until the user confirms at least one day.
+
+Only chosen days get the original three-exercise rotation, with 3/3/2 sets, 8–12/8–12/10–15 reps and 90/90/75 seconds of rest. Volte keeps A–G names and opens the next chosen day using the phone's local date. The real editor teaches adding an exercise, creating a superset and separating it. Finish saves the routine and opens the dashboard without creating a session. Weights, reps and ratings stay in the local draft if entered.
+
+Convex marks new accounts at creation. Older accounts and completed accounts have no pending marker. A website or older app saving the first week also ends the initial prompt. Guide progress and plan edits sync together. Only unfinished checklists reset at midnight UTC. The separate website still tracks its own guide in browser storage and does not display Android checklist progress.
+
+**Verification.** All 22 tests passed, including the previous account without a schedule, repeat Google sign-up, the original exercise rotation, daily reset and prevention of reopening. ESLint, Convex TypeScript, the release build and APK signature verification passed. Mobile Chrome used an isolated in-memory Convex test database. The test chose Tuesday and Sunday, rejected an empty week, retried interrupted start and finish requests, added an exercise, reloaded, recovered on a clean sign-in, ran the rest timer, paired and separated exercises via menus and confirmed zero sessions after completion. Sign-in with cleared browser storage reopened the dashboard. [Browser captures](audit_artifacts/android-onboarding/output/playwright/) are local and Git-ignored.
+
+**Rollout.** Deployed the shared Convex functions and installed the signed Android release in place on the Tecno KL5. Android reports version 2.1.0 (12), the installed APK hash matches the release and cold launch succeeded. The phone was locked, so the existing account dashboard could not be visually verified on the device. No live test account or workout was created. New-user Google sign-up and drag gestures during onboarding were not exercised on the phone.
+
+### Migration review against web-final · 17 December 2026
+
+Compared the working screens and functions at tag `web-final` (34c6a48) with Android. The web retirement removed the old screens in 45059a7. Sign-up returned in 870b28a. The project history records permission to retire web-only code and later to bring back the website separately. I found no specific approval for the following differences in the records reviewed. This list describes observed behavior, not a decision to restore each item.
+
+| Area | Original website | Current Android |
+|---|---|---|
+| Returning sign-in | `AuthPage.jsx` prefilled the last username. | `SignIn.jsx` relies on system autofill. |
+| Rest timer | `RestTimer.jsx` could pause, resume and reset an active countdown. | The native timer runs in the background. Pause on the island ends the rest. Rest now starts another countdown. |
+| Custom exercises | `CustomExerciseModal.jsx` saved free-text equipment such as a bench and dumbbells. | `Training.jsx` offers bodyweight or weighted, without a field for equipment details. |
+| Exercise guide | `ExerciseDetailPage.jsx` played linked YouTube videos inside the guide and graphed daily maximum weight. | `Screens.jsx` opens links or search externally and lists past sets. The Trends best-set graph measures a different value. |
+| Progress | `ProgressPage.jsx` showed a rolling seven days and up to five entries under Recent PRs. | Trends → 1 week → Sets shows a calendar week. Stats highlights one record and Progress lists best sets by exercise. The rolling window and Recent PRs list are absent. |
+| Saving sets | `ActiveWorkoutPage.jsx` sent each completed weighted set to the server immediately. | A draft stays on the phone until Finish. Changing phones before finishing loses access to those entries. |
+| Custom exercise storage | The old swap dialog saved a new exercise to the library immediately. | A move can stay in the plan, but a separate library record is created on workout upload. Removing it before then can make it unavailable. |
+
+**Other changes with context.** The old four-digit PIN was replaced by a password, Google and optional fingerprint sign-in. The old Skip for now counted the set with a default effort. Android leaves it incomplete as required by [owner notes, section 6](SampleScreens-OwnerNotes.md). Those notes also removed Lessons from navigation. Its separate coming-soon view is absent, but there was no lesson content. The old Muscle Focus chart expected percentages while its last backend returned raw sets, so it is not counted as a proven working feature. [task.md](task.md) requests A–G workout labels. The user chose to keep profile pictures on the phone.
+
+### Volte 2.0.1 · New account setup · 17 December 2026
+
+Android opens the dashboard with a Monday, Wednesday and Friday plan when a new account has no schedule. The questionnaire and guided first workout are web features. Once the phone syncs that plan, the website sees an existing schedule and skips the questionnaire too.
+
+Verified by reviewing both apps and running all four Android model tests, including the default schedule test. No device or live account test was run for this review.
 
 ### Volte 2.0.0 · GPU-Layered Multi-Part Animation Restoration · 17 December 2026
 

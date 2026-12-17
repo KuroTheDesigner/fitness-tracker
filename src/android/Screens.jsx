@@ -28,7 +28,7 @@ import {
 } from '@/components/motifs/VigorMotifs'
 import { breakdown } from '@/utils/volumeMath'
 import { cn } from '@/lib/utils'
-import { score, dateOf, dayIndex, minutes, monday, streak, todaySession, volume } from './model'
+import { guideDetails, dailyMax, formVideo, recentRecords, score, dateOf, dayIndex, minutes, monday, streak, todaySession, volume } from './model'
 
 const Trends = lazy(() => import('./Trends'))
 const VolumeTracker = lazy(() => import('@/components/progress/VolumeTracker'))
@@ -229,7 +229,7 @@ const DayCard = memo(function DayCard({
   )
 })
 
-export function Week({ plans, personal, today, history, save, start, setDetail, dialog, setDialog }) {
+export function Week({ library, plans, personal, today, history, save, start, setDetail, dialog, setDialog }) {
   const [flipped, setFlipped] = useState(null)
   const flipTimer = useRef(0)
   useEffect(() => () => clearTimeout(flipTimer.current), [])
@@ -306,7 +306,7 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
             <h1>{draft ? draft.name : current ? 'Workout complete' : rest ? 'Rest day' : plan.name}</h1>
             <p className="mt-1">
               {draft
-                ? 'In progress · Saved on this device'
+                ? draft.base && draft.base === draft.version ? 'Rated sets synced' : 'In progress · Saved on this device'
                 : current
                   ? setsToday + (setsToday === 1 ? ' set completed today' : ' sets completed today')
                   : rest
@@ -382,6 +382,7 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
       {dialog?.guide && (
         <Guide
           exercise={dialog.guide}
+          library={library}
           history={history}
           close={() => setDialog(dialog.from)}
         />
@@ -537,7 +538,11 @@ export function Sheet({ title, close, children }) {
   )
 }
 
-export function Guide({ exercise, history, close }) {
+export function Guide({ exercise: entry, library, history, close }) {
+  const exercise = guideDetails(entry, library)
+  const video = formVideo(exercise.video)
+  const peaks = useMemo(() => dailyMax(history, exercise.name), [history, exercise.name])
+  const max = Math.max(...peaks.map((p) => p.weight))
   const past = useMemo(
     () => history.filter((s) => s.sets.some((row) => row.name === exercise.name)),
     [history, exercise.name],
@@ -547,20 +552,46 @@ export function Guide({ exercise, history, close }) {
       <small>
         {exercise.muscle} · {exercise.focus || 'Custom exercise'}
       </small>
+      {exercise.equipment && <p>Equipment · {exercise.equipment}</p>}
+      {video.embed && (
+        <iframe
+          className="w-full aspect-video rounded-xl"
+          title={exercise.name + ' form video'}
+          src={video.embed}
+          referrerPolicy="strict-origin-when-cross-origin"
+          allow="encrypted-media; picture-in-picture; fullscreen"
+          allowFullScreen
+        />
+      )}
+      {video.file && <video className="w-full rounded-xl" controls playsInline preload="metadata" src={video.href} />}
       {exercise.guide && <p>{exercise.guide}</p>}
       {!!exercise.secondary?.length && <p>Also works {exercise.secondary.join(', ')}</p>}
-      <a
-        className="block text-primary py-2"
-        target="_blank"
-        rel="noreferrer"
-        href={
-          exercise.video ||
-          'https://www.youtube.com/results?search_query=' +
-            encodeURIComponent(exercise.name + ' proper form')
-        }
-      >
-        {exercise.video ? 'Watch your video' : 'Find a form video on YouTube'} ›
-      </a>
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-primary py-2">
+        {video.href && <a target="_blank" rel="noreferrer" href={video.href}>Open video externally ›</a>}
+        <a
+          target="_blank"
+          rel="noreferrer"
+          href={'https://www.youtube.com/results?search_query=' +
+            encodeURIComponent(exercise.name + ' proper form')}
+        >
+          {video.href ? 'Find another form video' : 'Find a form video on YouTube'} ›
+        </a>
+      </div>
+      {peaks.length > 0 && (
+        <section className="panel">
+          <h3>Daily max · kg</h3>
+          <div className="flex overflow-x-auto gap-2 mt-3 tabular text-xs" dir="rtl">
+            {peaks.slice().reverse().map(({ day, weight }) => (
+              <div key={day} dir="ltr" className="shrink-0 min-w-12 flex flex-col items-center justify-end h-32">
+                <b>{weight}</b>
+                <div className="bg-primary rounded-t w-5 my-1" style={{ height: Math.max(2, 76 * weight / max) }} />
+                <span>{format(day, 'd MMM')}</span>
+                <span className="text-zinc-400">{format(day, 'yyyy')}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       <h3>Past sessions</h3>
       {!past.length && <p>No previous sets.</p>}
       {past.map((s) => (
@@ -939,6 +970,7 @@ export function Progress({ history, today, personal, save, dialog, setDialog }) 
     return map
   }, [history])
 
+  const recent = useMemo(() => recentRecords(history), [history])
   const prismState = records.size > 0 && week.length > 0 ? 'pr' : week.length > 0 ? 'active' : 'rest'
 
   return (
@@ -948,7 +980,7 @@ export function Progress({ history, today, personal, save, dialog, setDialog }) 
           <h1 className="text-4xl !mt-0">Progress</h1>
           <p className="mt-1 tabular">
             {week.length} {week.length === 1 ? 'workout' : 'workouts'} · {records.size}{' '}
-            {records.size === 1 ? 'PR' : 'PRs'}
+            {records.size === 1 ? 'personal best' : 'personal bests'}
           </p>
         </div>
         <ApexPrism state={prismState} size={82} interactive label="Progress emblem" />
@@ -982,8 +1014,19 @@ export function Progress({ history, today, personal, save, dialog, setDialog }) 
       </Suspense>
       <Stats sessions={week} />
       <Suspense fallback={null}>
-        <Trends history={history} from={from} records={records} />
+        <Trends today={today} history={history} from={from} records={records} />
       </Suspense>
+      {recent.length > 0 && <h2 className="mt-6">Recent PRs</h2>}
+      {recent.map((s, i) => (
+        <div key={i} className="row py-3 border-b">
+          <Trophy size={18} className="text-primary shrink-0" />
+          <div className="flex-1">
+            <b>{s.name}</b>
+            <p>{format(s.completedAt, 'd MMM yyyy')}</p>
+          </div>
+          <p className="tabular">{s.weight ? s.weight + ' kg × ' : ''}{s.reps} reps</p>
+        </div>
+      ))}
       {records.size > 0 && <h2 className="mt-6">Personal bests</h2>}
       {Array.from(records, ([name, s]) => (
         <div key={name} className="row py-3 border-b">

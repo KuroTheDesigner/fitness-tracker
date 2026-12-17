@@ -104,7 +104,7 @@ export const signUp = mutation({
     if (!name || name.length > 40) return { error: 'Enter a name of 1 to 40 letters.' }
     const { login, error } = await newLogin(ctx, args.username, args.password)
     if (!login) return { error }
-    return { token: await issueSession(ctx, await ctx.db.insert('users', { name, ...login })) }
+    return { token: await issueSession(ctx, await ctx.db.insert('users', { name, ...login, setup: 'choose' })) }
   },
 })
 
@@ -152,6 +152,7 @@ export const signInWithGoogle = mutation({
     let userId = google.user?._id
     if (!userId && signUp)
       userId = await ctx.db.insert('users', {
+        setup: 'choose',
         name: google.identity.name,
         [google.field]: google.identity.subject,
       })

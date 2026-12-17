@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { addDays, addWeeks, format } from 'date-fns'
 import { cn } from '@/lib/utils'
-import { score, volume } from './model'
+import { rollingStart, score, volume } from './model'
 
 const metrics = [
   ['load', 'Kg moved'],
@@ -10,18 +10,18 @@ const metrics = [
   ['best', 'Peak set'],
 ]
 
-export default function Trends({ history, from, records }) {
+export default function Trends({ history, from, today, records }) {
   const [range, setRange] = useState(4)
   const [metric, setMetric] = useState('load')
   const [exercise, setExercise] = useState('')
   const [selected, setSelected] = useState(null)
   const name = exercise || records.keys().next().value
-  const daily = range === 1
+  const daily = range <= 1
   const count = daily ? 7 : range
 
   const { bars, max, active, latest } = useMemo(() => {
     const list = Array.from({ length: count }, (_, index) => {
-      const start = daily ? addDays(from, index) : addWeeks(from, index - range + 1)
+      const start = daily ? addDays(range === 0 ? rollingStart(today) : from, index) : addWeeks(from, index - range + 1)
       const end = daily ? addDays(start, 1) : addWeeks(start, 1)
       const sessions = history.filter((s) => s.completedAt >= start && s.completedAt < end)
       const sets = sessions.flatMap((s) => s.sets)
@@ -44,7 +44,7 @@ export default function Trends({ history, from, records }) {
       active: list.filter((b) => b.sessions).length,
       latest: daily ? list.findLastIndex((b) => b.value) : -1,
     }
-  }, [count, daily, from, history, metric, name, range])
+  }, [count, daily, from, history, metric, name, range, today])
 
   const index = selected ?? (latest < 0 ? count - 1 : latest)
   const metricIndex = metrics.findIndex(([key]) => key === metric)
@@ -67,6 +67,7 @@ export default function Trends({ history, from, records }) {
             setRange(+e.target.value)
           }}
         >
+          <option value={0}>Last 7 days</option>
           <option value={1}>1 week</option>
           {[4, 8, 12].map((n) => (
             <option key={n} value={n}>

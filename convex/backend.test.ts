@@ -113,12 +113,64 @@ test('Google sign-up makes one account, linked where you signed up', async () =>
     expect(await person.mutation(api.users.signInWithGoogle, { web })).toHaveProperty('error')
     const { token } = await person.mutation(api.users.signInWithGoogle, { signUp: true, web })
     const account = await t.query(api.mobile.snapshot, { sessionToken: token! })
-    expect(account).toMatchObject({ google: !web, webGoogle: web, state: {} })
+    expect(account).toMatchObject({ google: !web, webGoogle: web, state: {}, setup: 'choose' })
     const again = await person.mutation(api.users.signInWithGoogle, { signUp: true, web })
     expect((await t.query(api.mobile.snapshot, { sessionToken: again.token! }))?.userId).toBe(account?.userId)
     expect(await person.mutation(api.users.signInWithGoogle, { web })).toHaveProperty('token')
   }
   expect(await t.run((ctx) => ctx.db.query('users').collect())).toHaveLength(2)
+})
+
+test('a pre-existing account without a schedule never enters setup, even on Google sign-up', async () => {
+  const { t, google } = await phone()
+  const { token } = await google.mutation(api.users.signInWithGoogle, { signUp: true })
+  const sessionToken = token!
+  expect(await t.query(api.mobile.snapshot, { sessionToken })).toMatchObject({ setup: null, state: {} })
+  expect(await t.mutation(api.mobile.saveState, { sessionToken, state: { plans: '{}' },
+    onboarding: { action: 'start', guide: { day: 'MON', date: '', steps: [] } } })).toBe(false)
+  expect((await t.query(api.mobile.snapshot, { sessionToken }))?.state).toEqual({})
+})
+
+test('first week and guided edits survive sign-in, reset daily and cannot reopen after completion', async () => {
+  const t = convexTest(schema, modules)
+  const { token } = await t.mutation(api.users.signUp, { name: 'New', ...login })
+  const sessionToken = token!
+  const snapshot = () => t.query(api.mobile.snapshot, { sessionToken })
+  expect(await snapshot()).toMatchObject({ setup: 'choose', state: {} })
+  const guide = { day: 'THU', date: new Date().toISOString().slice(0, 10), steps: [] }
+  const state = { week: '[{"day":"THU","active":true}]', plans: '{"THU":[{"name":"Press"}]}' }
+  const start = () => t.mutation(api.mobile.saveState, { sessionToken, state, onboarding: { action: 'start', guide } })
+  await expect(t.mutation(api.mobile.saveState, { sessionToken, state: { ...state, week: '[]' },
+    onboarding: { action: 'start', guide } })).rejects.toThrow()
+  expect(await start()).toBe(true)
+  expect(await start()).toBe(false)
+  const update = (action: 'progress' | 'finish', steps: ('add' | 'pair' | 'split')[], date = guide.date) =>
+    t.mutation(api.mobile.saveState, { sessionToken, state: { plans: state.plans },
+      onboarding: { action, guide: { ...guide, steps, date } } })
+  await update('progress', ['add'], '2020-01-01')
+  expect((await snapshot())?.setup).toEqual(guide)
+  await update('progress', ['add'])
+  const other = await t.mutation(api.users.signIn, login)
+  expect((await t.query(api.mobile.snapshot, { sessionToken: other.token! }))?.setup).toEqual({ ...guide, steps: ['add'] })
+  const userId = (await snapshot())!.userId
+  await t.run((ctx) => ctx.db.patch(userId, { setup: { ...guide, date: '2020-01-01', steps: ['add'] } }))
+  expect((await snapshot())?.setup).toEqual(guide)
+  await expect(update('finish', ['pair', 'split'])).rejects.toThrow()
+  await update('progress', ['add'])
+  await expect(update('finish', ['pair', 'pair'])).rejects.toThrow()
+  await update('finish', ['pair', 'split'])
+  expect(await snapshot()).toMatchObject({ setup: null, history: [], state })
+  expect(await update('progress', ['add'])).toBe(false)
+  expect(await start()).toBe(false)
+})
+
+test('a web-created plan bypasses the Android questionnaire', async () => {
+  const t = convexTest(schema, modules)
+  const { token } = await t.mutation(api.users.signUp, { name: 'Web', ...login })
+  const sessionToken = token!
+  const state = { week: '[{"day":"TUE","active":true}]', plans: '{"TUE":[]}' }
+  await t.mutation(api.mobile.saveState, { sessionToken, state })
+  expect(await t.query(api.mobile.snapshot, { sessionToken })).toMatchObject({ setup: null, state })
 })
 
 test('only the verified issuer for each platform can sign in, sign up or link', async () => {
@@ -133,4 +185,57 @@ test('only the verified issuer for each platform can sign in, sign up or link', 
   expect(await other.mutation(api.users.linkGoogle, { sessionToken })).toHaveProperty('error')
   expect(await t.run((ctx) => ctx.db.get(userId))).toMatchObject({ androidGoogleSubject: 'google-1' })
   expect(await t.run((ctx) => ctx.db.query('users').collect())).toHaveLength(2)
+})
+
+test('drafts and equipment follow the account, with no history until Finish', async () => {
+  const { t, sessionToken, userId } = await phone()
+  const auth = { sessionToken, owner: userId }
+  const exercise = { name: 'Floor row', equipment: 'Bench and dumbbells', body: false, muscle: 'Back' }
+  const item = { ...exercise, count: 2, sets: [{ number: 2, weight: 10, reps: 8, effort: 'ideal' as const }] }
+  const draft = { day: 'WED', started: Date.now(), name: 'Workout A', items: [item] }
+  const first = { ...auth, clientId: 'one', version: 'a', draft }
+  const read = () => t.query(api.mobile.snapshot, { sessionToken })
+  await t.mutation(api.mobile.saveExercise, { ...auth, exercise })
+  await t.mutation(api.mobile.saveExercise, { ...auth, exercise })
+  expect((await read())?.library).toMatchObject([exercise])
+  expect(await t.mutation(api.mobile.saveDraft, first)).toBe(true)
+  expect(await t.mutation(api.mobile.saveDraft, first)).toBe(true)
+  expect(await t.mutation(api.mobile.saveDraft, { ...first, sessionToken: 'bad' })).toBe(false)
+  await t.mutation(api.users.setLogin, { sessionToken, ...login })
+  const other = (await t.mutation(api.users.signIn, login)).token!
+  const second = await t.query(api.mobile.snapshot, { sessionToken: other })
+  expect(second?.history).toEqual([])
+  expect(second?.drafts).toMatchObject([{ clientId: 'one', version: 'a', draft }])
+  const undo = { ...draft, items: [{ ...item, sets: [] }] }
+  expect(await t.mutation(api.mobile.saveDraft, { ...first, base: 'a', version: 'b', draft: undo })).toBe(true)
+  expect(await t.mutation(api.mobile.saveDraft, { ...first, base: 'a', version: 'c' })).toBe(false)
+  expect((await read())?.drafts[0].draft?.items[0].sets).toEqual([])
+  const upload = { ...auth, day: 'WED', version: 'c', base: 'b', clientId: 'one', name: draft.name, items: [item], completedAt: Date.now(), duration: 2 }
+  expect(await t.mutation(api.mobile.upload, { ...upload, base: 'a' })).toEqual({ status: 'conflict' })
+  await t.mutation(api.mobile.upload, upload)
+  expect(await t.mutation(api.mobile.upload, {
+    ...upload, version: 'other', items: [{ ...item, name: 'Rejected row' }],
+  })).toEqual({ status: 'conflict' })
+  expect(JSON.parse((await read())!.state.plans).WED[0].name).toBe('Floor row')
+  await t.mutation(api.mobile.upload, upload)
+  expect(await t.mutation(api.mobile.saveDraft, first)).toBe(false)
+  expect((await read())?.history).toHaveLength(1)
+  expect((await read())?.drafts).toEqual([])
+  expect((await read())?.library).toMatchObject([exercise])
+  const discarded = { ...first, clientId: 'two' }
+  await t.mutation(api.mobile.saveDraft, discarded)
+  await t.mutation(api.mobile.saveDraft, { ...discarded, draft: null, version: 'd', base: 'a' })
+  expect(await t.mutation(api.mobile.saveDraft, discarded)).toBe(false)
+  expect(await t.mutation(api.mobile.upload, { ...upload, clientId: 'two' })).toEqual({ status: 'conflict' })
+  const rapid = { ...first, clientId: 'rapid', version: 'phone:1' }
+  await t.mutation(api.mobile.saveDraft, rapid)
+  expect(await t.mutation(api.mobile.saveDraft, { ...rapid, version: 'phone:3', draft: null })).toBe(true)
+  expect(await t.mutation(api.mobile.saveDraft, { ...rapid, version: 'phone:2' })).toBe(false)
+  expect((await read())?.drafts).toEqual([])
+  await expect(t.mutation(api.mobile.saveDraft, {
+    ...first, clientId: 'invalid', draft: { ...draft, items: [{ ...item, count: 1 }] },
+  })).rejects.toThrow()
+  const stranger = await t.mutation(api.users.signUp, { ...login, name: 'Other', username: 'other' })
+  expect((await t.query(api.mobile.snapshot, { sessionToken: stranger.token! }))?.library).toEqual([])
+  expect(await t.mutation(api.mobile.saveDraft, { ...first, sessionToken: stranger.token! })).toBe(false)
 })
