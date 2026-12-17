@@ -268,6 +268,16 @@ export const upload = mutation({
     if (unfinished && (!unfinished.draft || !args.version ||
         !canReplace(unfinished.version, args.base, args.version))) return { status: 'conflict' }
     if (unfinished) await ctx.db.delete(unfinished._id)
+    // A rejected offline finish must never overwrite the newer phone's routine.
+    if (args.version && args.day && ['MON','TUE','WED','THU','FRI','SAT','SUN'].includes(args.day)) {
+      const row = await ctx.db.query('phoneState')
+        .withIndex('by_user_key', (q) => q.eq('userId', userId).eq('key', 'plans')).unique()
+      const plans = row ? JSON.parse(row.value) : {}
+      plans[args.day] = items.map(({ sets: _sets, ...e }) => e)
+      const value = JSON.stringify(plans)
+      if (row) await ctx.db.patch(row._id, { value })
+      else await ctx.db.insert('phoneState', { userId, key: 'plans', value })
+    }
     const workoutHistoryId = await ctx.db.insert('workoutHistory', {
       userId,
       clientId,

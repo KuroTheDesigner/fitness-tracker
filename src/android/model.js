@@ -100,6 +100,9 @@ export function catalog(snapshot, personal) {
 }
 
 export function schedule(personal) {
+  const plans = { ...personal.plans }
+  for (const p of personal.pending || [])
+    if (p.version && p.day) plans[p.day] = p.items.map(({ sets: _sets, ...e }) => e)
   const week =
     personal.week ||
     days.map((day, i) => ({
@@ -110,7 +113,7 @@ export function schedule(personal) {
   return week.map((p) => ({
     ...p,
     active: personal.active[p.day] ?? p.active,
-    items: (personal.plans[p.day] || []).map(describe),
+    items: (plans[p.day] || []).map(describe),
   }))
 }
 
@@ -128,6 +131,7 @@ export function finishSession(draft, owner) {
   const completedAt = Date.now()
   return {
     owner,
+    day: draft.day,
     version: draft.version,
     base: draft.base,
     name: draft.name,

@@ -403,8 +403,8 @@ function Tracker() {
   const custom = personal?.custom
   const pPending = personal?.pending
   const plans = useMemo(
-    () => (pPlans ? schedule({ week: pWeek, active: pActive, plans: pPlans }) : null),
-    [pWeek, pActive, pPlans],
+    () => (pPlans ? schedule({ week: pWeek, active: pActive, plans: pPlans, pending: pPending }) : null),
+    [pWeek, pActive, pPlans, pPending],
   )
   const history = useMemo(
     () => (snapshot && pPending ? historyWithPending(snapshot, pPending) : []),
@@ -454,7 +454,7 @@ function Tracker() {
     const session = finishSession(draft, snapshot.userId)
     const next = [...pending, session]
     // One durable local write swaps the live draft for the finished session.
-    if (!save({ draft: null, pending: next, plans: routine() })) return
+    if (!save({ draft: null, pending: next })) return
     setTraining(false)
     setDialog(null)
     setDetail(session.clientId)
