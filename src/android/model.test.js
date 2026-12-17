@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { muscleCredits } from '@/utils/volumeMath'
 import {
-  dailyGuide,
+  dailyGuide, dailyMax, formVideo, rollingStart, recentRecords,
   finishSession,
   firstWeek,
   historyWithPending,
@@ -96,4 +96,25 @@ test('a muscle counts once per set', () => {
     ['Chest', 1],
     ['Triceps', 0.5],
   ])
+})
+
+test('guide videos only embed verified YouTube hosts and IDs', () => {
+  const id = 'W3M3pIsN_8k'
+  for (const url of ['https://youtu.be/', 'https://www.youtube.com/watch?v=', 'https://m.youtube.com/shorts/'])
+    expect(formVideo(url + id).embed).toContain('/embed/' + id)
+  expect(formVideo('https://bad.youtube.com/watch?v=' + id).embed).toBeUndefined()
+  expect(formVideo('javascript:alert(1)')).toEqual({})
+  expect(formVideo('https://example.org/form.mp4').file).toBe(true)
+})
+
+test('daily maximum uses weight across sessions, recent records use completed history only', () => {
+  const history = Array.from({ length: 8 }, (_, i) => ({
+    ...on(16 - i),
+    sets: [{ name: 'Press', weight: 10 + i, reps: 8, pr: i < 6 }],
+  }))
+  history.push({ ...on(16), sets: [{ name: 'Press', weight: 42, reps: 1 }] })
+  expect(dailyMax(history, 'Press').at(-1).weight).toBe(42)
+  expect(recentRecords(history)).toHaveLength(5)
+  expect(recentRecords(history)[0].weight).toBe(10)
+  expect(rollingStart(wednesday)).toEqual(new Date(2026, 11, 10))
 })

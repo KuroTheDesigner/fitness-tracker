@@ -185,3 +185,32 @@ export function historyWithPending(snapshot, pending) {
   }
   return history.reverse()
 }
+
+export const rollingStart = (today) => addDays(startOfDay(today), -6)
+
+export const recentRecords = (history) =>
+  history.flatMap(({ completedAt, sets }) =>
+    sets.filter((s) => s.pr).map((s) => ({ ...s, completedAt })),
+  ).slice(0, 5)
+
+export function dailyMax(history, name) {
+  const days = new Map()
+  for (const session of history) {
+    const day = +startOfDay(session.completedAt)
+    for (const row of session.sets)
+      if (row.name === name && row.weight > (days.get(day) || 0)) days.set(day, row.weight)
+  }
+  return Array.from(days, ([day, weight]) => ({ day, weight })).sort((a, b) => a.day - b.day)
+}
+
+export function formVideo(link) {
+  if (!link || !URL.canParse(link)) return {}
+  const { protocol, hostname, pathname, searchParams, href } = new URL(link)
+  if (protocol !== 'https:') return {}
+  let id
+  if (hostname === 'youtu.be') id = pathname.slice(1)
+  if (/^(www\.|m\.)?youtube(-nocookie)?\.com$/.test(hostname))
+    id = pathname === '/watch' ? searchParams.get('v') : pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)/)?.[1]
+  if (id && /^[\w-]{11}$/.test(id)) return { href, embed: 'https://www.youtube-nocookie.com/embed/' + id }
+  return { href, file: /\.(mp4|webm|m4v)$/i.test(pathname) }
+}

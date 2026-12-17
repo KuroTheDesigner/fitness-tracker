@@ -129,6 +129,8 @@ export async function refresh() {
     }
     return null
   }
+  if (snapshot.username) localStorage.setItem('vigor.lastUsername', snapshot.username)
+  else localStorage.removeItem('vigor.lastUsername')
   // Never acknowledge an upload until the cloud copy is cached.
   localStorage.setItem(cacheKey, JSON.stringify(snapshot))
   return snapshot

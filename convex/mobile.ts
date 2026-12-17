@@ -19,7 +19,7 @@ export const snapshot = query({
         muscle: e.primary_muscle || e.muscleGroups[0] || 'Other',
         secondary: e.secondary_muscles || e.muscleGroups.slice(1),
         body: /body\s*weight/i.test(e.equipment || ''),
-        video: e.isCustom ? e.youtubeUrl : undefined,
+        video: e.youtubeUrl,
       }))
     const sessions = await ctx.db
       .query('workoutHistory')

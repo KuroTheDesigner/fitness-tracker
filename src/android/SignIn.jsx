@@ -277,6 +277,7 @@ export function SignIn({ connect }) {
         key={fresh ? 'signup' : 'signin'}
         fresh={fresh}
         named={fresh}
+        username={fresh ? '' : localStorage.getItem('vigor.lastUsername') || ''}
         busy={busy}
         edited={clear}
         onFocusField={setFocusField}
