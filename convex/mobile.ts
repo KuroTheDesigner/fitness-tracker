@@ -1,6 +1,7 @@
 import { mutation, query } from './_generated/server'
 import { v } from 'convex/values'
 import { account } from './users'
+import { workoutGuide } from './schema'
 
 const STATE_KEYS = ['week', 'plans', 'active', 'rest', 'targets', 'meals', 'nickname']
 
@@ -35,8 +36,13 @@ export const snapshot = query({
       .query('phoneState')
       .withIndex('by_user_key', (q) => q.eq('userId', userId))
       .collect()
+    const setup = user.setup
+    const today = new Date().toISOString().slice(0, 10)
     return {
       userId,
+      setup: setup && setup !== 'choose' && setup.date !== today
+        ? { day: setup.day, date: today, steps: [] }
+        : setup ?? null,
       name: user.name || user.username || 'My account',
       username: user.passwordHash && user.username,
       google: !!user.androidGoogleSubject,
@@ -62,10 +68,44 @@ export const snapshot = query({
 })
 
 export const saveState = mutation({
-  args: { sessionToken: v.string(), state: v.record(v.string(), v.string()) },
-  handler: async (ctx, { sessionToken, state }) => {
+  args: {
+    sessionToken: v.string(),
+    state: v.record(v.string(), v.string()),
+    onboarding: v.optional(v.object({
+      action: v.union(v.literal('start'), v.literal('progress'), v.literal('finish')),
+      guide: workoutGuide,
+    })),
+  },
+  handler: async (ctx, { sessionToken, state, onboarding }) => {
     const user = await account(ctx, sessionToken)
     if (!user) return // The next snapshot sends the phone to the sign-in screen.
+    if (onboarding) {
+      // Keep the checklist and its exercise changes in the same transaction.
+      const { action, guide } = onboarding
+      const current = user.setup
+      if (!current || !state.plans) return false
+      const date = new Date().toISOString().slice(0, 10)
+      if (action === 'start') {
+        if (current !== 'choose') return false
+        const week = JSON.parse(state.week)
+        if (!Array.isArray(week) || !week.some((d) => d.day === guide.day && d.active) ||
+            !JSON.parse(state.plans)[guide.day]?.length) throw new Error('Choose a training day')
+        await ctx.db.patch(user._id, { setup: { day: guide.day, date, steps: [] } })
+      } else {
+        if (current === 'choose' || current.day !== guide.day || state.week) return false
+        const steps = [...new Set([
+          ...(current.date === date ? current.steps : []),
+          ...(guide.date === date ? guide.steps : []),
+        ])]
+        if (action === 'finish' && steps.length !== 3) throw new Error('Complete all three steps today')
+        await ctx.db.patch(user._id, {
+          setup: action === 'finish' ? undefined : { day: guide.day, date, steps },
+        })
+      }
+    } else if (user.setup === 'choose' && state.week) {
+      // The website and older phones save their first schedule without a mobile guide.
+      await ctx.db.patch(user._id, { setup: undefined })
+    }
     for (const [key, value] of Object.entries(state)) {
       if (!STATE_KEYS.includes(key)) throw new Error('Unknown setting')
       const row = await ctx.db
@@ -75,6 +115,7 @@ export const saveState = mutation({
       if (row) await ctx.db.patch(row._id, { value })
       else await ctx.db.insert('phoneState', { userId: user._id, key, value })
     }
+    return true
   },
 })
 

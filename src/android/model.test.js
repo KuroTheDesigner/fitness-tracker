@@ -1,18 +1,64 @@
 import { expect, test } from 'vitest'
 import { muscleCredits } from '@/utils/volumeMath'
-import { finishSession, historyWithPending, schedule, startSession, streak } from './model'
+import {
+  dailyGuide,
+  finishSession,
+  firstWeek,
+  historyWithPending,
+  planFromDraft,
+  schedule,
+  startSession,
+  streak,
+} from './model'
 
-const plans = schedule({ plans: {}, active: {} }) // Monday, Wednesday, Friday
+const plans = schedule(firstWeek(['MON', 'WED', 'FRI']))
 const on = (day) => ({ completedAt: new Date(2026, 11, day, 18).getTime() })
 const wednesday = new Date(2026, 11, 16, 9)
 
-test('a new account trains three days a week', () => {
+test('no training or exercises are assigned before the user confirms days', () => {
+  const blank = schedule({ plans: {}, active: {} })
+  expect(blank).toHaveLength(7)
+  expect(blank.every((p) => !p.active && !p.items.length)).toBe(true)
+  expect(() => firstWeek([])).toThrow()
+  expect(() => firstWeek(['INVALID'])).toThrow()
+})
+
+test('the balanced preset only schedules three days when selected', () => {
   expect(plans.filter((p) => p.active).map((p) => p.day + p.name)).toEqual([
     'MONWorkout A',
     'WEDWorkout B',
     'FRIWorkout C',
   ])
   expect(new Set(plans.map((p) => p.name)).size).toBe(7)
+})
+
+test('custom days use the original rotation, sets, targets, rest and next available day', () => {
+  const week = firstWeek(['TUE', 'SUN', 'SUN'], wednesday)
+  expect(week.day).toBe('SUN')
+  expect(firstWeek(['TUE'], wednesday).day).toBe('TUE')
+  expect(firstWeek(['WED', 'FRI'], wednesday).day).toBe('WED')
+  expect(week.plans.MON).toEqual([])
+  expect(week.plans.SUN).toMatchObject([
+    { name: 'Neutral Grip Dumbbell Press', count: 3, target: '8-12', rest: 90 },
+    { name: '3 Point Dumbbell Row', count: 3, target: '8-12', rest: 90 },
+    { name: 'Dumbbell Romanian Deadlift', count: 2, target: '10-15', rest: 75 },
+  ])
+  expect(week.plans.TUE[0].name).toBe('3 Point Dumbbell Row')
+  const draft = startSession(schedule(week)[6])
+  draft.items[0].sets.push({ reps: 12 })
+  const saved = planFromDraft(week.plans, draft)
+  expect(saved.SUN[0].count).toBe(4)
+  expect(saved.SUN[0]).not.toHaveProperty('sets')
+})
+
+test('unfinished checklist resets at UTC midnight without changing the guided day', () => {
+  const guide = { day: 'SUN', date: '2026-12-17', steps: ['add'] }
+  expect(dailyGuide(guide, new Date('2026-12-17T23:59Z'))).toEqual(guide)
+  expect(dailyGuide(guide, new Date('2026-12-18T00:00Z'))).toEqual({
+    ...guide,
+    steps: [],
+    date: '2026-12-18',
+  })
 })
 
 test('rest days keep a streak and missed training days end it', () => {
@@ -26,7 +72,9 @@ test('a finished workout keeps its details and marks one best set once there is 
   const draft = startSession({
     day: 'MON',
     name: 'Workout A',
-    items: [{ name: 'Landmine press', muscle: 'Shoulders', secondary: ['Chest'], video: 'https://x.y', count: 3 }],
+    items: [
+      { name: 'Landmine press', muscle: 'Shoulders', secondary: ['Chest'], video: 'https://x.y', count: 3 },
+    ],
   })
   draft.items[0].sets = [
     { weight: '20', reps: '8', effort: 'ideal' },
@@ -44,5 +92,8 @@ test('a finished workout keeps its details and marks one best set once there is 
 })
 
 test('a muscle counts once per set', () => {
-  expect([...muscleCredits('Chest', ['Triceps', 'Chest'])]).toEqual([['Chest', 1], ['Triceps', 0.5]])
+  expect([...muscleCredits('Chest', ['Triceps', 'Chest'])]).toEqual([
+    ['Chest', 1],
+    ['Triceps', 0.5],
+  ])
 })

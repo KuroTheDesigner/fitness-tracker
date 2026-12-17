@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import ExerciseCards from './ExerciseCards'
-import { ArrowLeft, ArrowUp, Check, Plus, X } from 'lucide-react'
+import { ArrowLeft, ArrowUp, Check, Circle, CircleCheck, Plus, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import EffortRating from '@/components/workout/EffortRating'
 import { DuoCelebration, Vig01, VoltHeart } from '@/components/motifs/VigorMotifs'
 import { Guide, Sheet } from './Screens'
-import { minutes, muscles, repRanges, score } from './model'
+import { dailyGuide, minutes, muscles, repRanges, score } from './model'
 
-function Clock({ draft, stop, onRestChange }) {
+function Clock({ draft, stop, onRestChange, guide }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 500)
@@ -20,6 +20,12 @@ function Clock({ draft, stop, onRestChange }) {
     onRestChange?.(resting)
   }, [resting, onRestChange])
 
+  if (guide && !resting)
+    return (
+      <small>
+        {draft.day} · {draft.name} · {minutes(Math.max(0, Math.floor((now - draft.started) / 1000)))}
+      </small>
+    )
   return resting ? (
     <button className="status rest-pill tabular" onClick={stop}>
       <VoltHeart state="rest" size={22} />
@@ -205,6 +211,64 @@ const joinGroup = (list, base, others) => {
   return list.flatMap((e, i) => (i === first ? joined : ids.has(i) ? [] : [e]))
 }
 
+const tasks = [
+  ['add', 'Add an exercise', 'Tap Add exercise, then pick a move.'],
+  [
+    'pair',
+    'Create a superset',
+    'Open an exercise’s three-dot menu, choose Create superset and pair it with another move.',
+  ],
+  ['split', 'Separate the exercises', 'Open a paired exercise’s menu and tap Move out of superset.'],
+]
+
+function FirstWorkout({ guide, complete, busy, add, full, logout }) {
+  const next = tasks.find(([key]) => !guide.steps.includes(key))
+  return (
+    <section className="panel mb-4">
+      <div className="row">
+        <h2>First workout guide</h2>
+        <small aria-live="polite">{guide.steps.length} / 3</small>
+      </div>
+      <ul className="space-y-2 my-3">
+        {tasks.map(([key, label, hint]) => {
+          const done = guide.steps.includes(key)
+          return (
+            <li key={key} className="flex items-start gap-2">
+              {done ? (
+                <CircleCheck size={18} aria-label="Done" className="text-primary mt-0.5" />
+              ) : (
+                <Circle size={18} className="text-zinc-500 mt-0.5" />
+              )}
+              <div className="flex-1">
+                <b className={done ? 'text-primary' : ''}>{label}</b>
+                {key === next?.[0] && <p className="mt-1">{hint}</p>}
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+      {next?.[0] === 'add' && !full ? (
+        <Button className="w-full" onClick={add}>
+          <Plus />
+          Add exercise
+        </Button>
+      ) : (
+        <Button className="w-full" disabled={!!next || busy} onClick={complete}>
+          {busy ? 'Saving…' : 'Finish onboarding'}
+        </Button>
+      )}
+      <div className="row mt-2">
+        <p className="text-xs">
+          {next ? 'Checklist resets daily until you finish.' : 'Saves your plan without logging a workout.'}
+        </p>
+        <Button variant="ghost" size="sm" disabled={busy} onClick={logout}>
+          Sign out
+        </Button>
+      </div>
+    </section>
+  )
+}
+
 export default function Training({
   personal,
   history,
@@ -212,6 +276,10 @@ export default function Training({
   save,
   finish,
   savePlan,
+  guide,
+  completeGuide,
+  submitting,
+  logout,
   close,
   dialog,
   setDialog,
@@ -226,8 +294,7 @@ export default function Training({
   const [party, setParty] = useState(false)
   const [resting, setResting] = useState(() => draft.restUntil > Date.now())
   const patch = useCallback(
-    (fields, options) =>
-      save((cur) => (cur?.draft ? { draft: { ...cur.draft, ...fields } } : null), options),
+    (fields, options) => save((cur) => (cur?.draft ? { draft: { ...cur.draft, ...fields } } : null), options),
     [save],
   )
   const edit = useCallback(
@@ -256,9 +323,7 @@ export default function Training({
                 draft: {
                   ...cur.draft,
                   items: cur.draft.items.map((e, idx) =>
-                    idx === i
-                      ? { ...e, sets: e.sets.map((s, k) => (k === j ? { ...s, ...fields } : s)) }
-                      : e,
+                    idx === i ? { ...e, sets: e.sets.map((s, k) => (k === j ? { ...s, ...fields } : s)) } : e,
                   ),
                   ...extra,
                 },
@@ -271,23 +336,36 @@ export default function Training({
   const index = dialog?.index
   const selected = items[index]
   const replaceItems = useCallback(
-    (listOrFn) => {
+    (listOrFn, step) => {
       save((cur) => {
         if (!cur?.draft) return null
         const list = typeof listOrFn === 'function' ? listOrFn(cur.draft.items) : listOrFn
-        return { draft: { ...cur.draft, items: cleanGroups(list) } }
+        const patch = { draft: { ...cur.draft, items: cleanGroups(list) } }
+        if (cur.guide && step) {
+          const today = dailyGuide(cur.guide)
+          patch.guide = { ...today, steps: [...new Set([...today.steps, step])] }
+        }
+        return patch
       })
       dismiss()
     },
     [save, dismiss],
   )
   const join = useCallback(
-    (base, others) => replaceItems((list) => joinGroup(list, base, others)),
+    (base, others) => replaceItems((list) => joinGroup(list, base, others), 'pair'),
     [replaceItems],
   )
   const move = useCallback(
     (i, j, mode) => {
       if (mode === 'pair' && i === j) return
+      const pair = mode === 'pair'
+      const step = pair
+        ? !items[i].group || items[i].group !== items[j].group
+          ? 'pair'
+          : null
+        : items[i].group
+          ? 'split'
+          : null
       replaceItems((list) => {
         if (mode === 'pair' && (!list[i].group || list[i].group !== list[j].group)) {
           return joinGroup(list, j, [i])
@@ -299,9 +377,9 @@ export default function Training({
           group: mode === 'pair' ? list[j].group : undefined,
         })
         return next
-      })
+      }, step)
     },
-    [replaceItems],
+    [replaceItems, items],
   )
   const openMenu = useCallback((type, idx) => setDialog({ type, index: idx }), [setDialog])
   const openEffort = useCallback((idx, j) => setDialog({ type: 'effort', index: idx, j }), [setDialog])
@@ -311,48 +389,70 @@ export default function Training({
   return (
     <>
       <div className="training-cockpit">
-        <div className="row">
-          <button className="icon" onClick={close} aria-label="Save and go back">
-            <ArrowLeft />
-          </button>
-          <Clock draft={draft} stop={stopRest} onRestChange={setResting} />
-          {untouched ? (
-            <Button variant="secondary" disabled={!all.length} size="sm" onClick={savePlan}>
-              Save plan
-            </Button>
-          ) : (
-            <Button
-              key={allComplete ? 'complete' : 'finish'}
-              className={allComplete ? 'btn-complete-ready' : ''}
-              disabled={!count}
-              size="sm"
-              onClick={() => setDialog({ type: 'finish' })}
-            >
-              {allComplete ? 'Finish ✓' : 'Finish'}
-            </Button>
-          )}
-        </div>
-        <div className="cockpit-spotter">
-          <Vig01
-            state={spotterState}
-            size={48}
-            charge={Math.max(0.18, progress)}
-            interactive
-            label="VIG-01 live spotter"
-          />
-          <div className="flex-1 min-w-0">
-            <div className="row">
-              <h2 className="truncate">{draft.name}</h2>
-              <p className="tabular shrink-0">
-                {count} / {all.length} sets
-              </p>
-            </div>
-            <div className="track !mt-1.5">
-              <div style={{ '--progress': progress }} />
+        {guide ? (
+          <div className="row">
+            <Clock guide draft={draft} stop={stopRest} onRestChange={setResting} />
+            <button className="status" onClick={() => window.scrollTo(0, 0)}>
+              <ArrowUp size={16} />
+              {guide.steps.length === 3 ? 'Finish setup' : 'Guide · ' + guide.steps.length + '/3'}
+            </button>
+          </div>
+        ) : (
+          <div className="row">
+            <button className="icon" onClick={close} aria-label="Save and go back">
+              <ArrowLeft />
+            </button>
+            <Clock draft={draft} stop={stopRest} onRestChange={setResting} />
+            {untouched ? (
+              <Button variant="secondary" disabled={!all.length} size="sm" onClick={savePlan}>
+                Save plan
+              </Button>
+            ) : (
+              <Button
+                key={allComplete ? 'complete' : 'finish'}
+                className={allComplete ? 'btn-complete-ready' : ''}
+                disabled={!count}
+                size="sm"
+                onClick={() => setDialog({ type: 'finish' })}
+              >
+                {allComplete ? 'Finish ✓' : 'Finish'}
+              </Button>
+            )}
+          </div>
+        )}
+        {!guide && (
+          <div className="cockpit-spotter">
+            <Vig01
+              state={spotterState}
+              size={48}
+              charge={Math.max(0.18, progress)}
+              interactive
+              label="VIG-01 live spotter"
+            />
+            <div className="flex-1 min-w-0">
+              <div className="row">
+                <h2 className="truncate">{draft.name}</h2>
+                <p className="tabular shrink-0">
+                  {count} / {all.length} sets
+                </p>
+              </div>
+              <div className="track !mt-1.5">
+                <div style={{ '--progress': progress }} />
+              </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
+      {guide && (
+        <FirstWorkout
+          guide={guide}
+          complete={completeGuide}
+          busy={submitting}
+          add={() => setDialog({ type: 'library' })}
+          full={items.length >= 60}
+          logout={logout}
+        />
+      )}
       <ExerciseCards
         rest={personal.rest}
         onMenu={openMenu}
@@ -368,9 +468,11 @@ export default function Training({
         <Plus />
         Add exercise
       </Button>
-      <Button className="w-full mt-4" variant="ghost" onClick={() => setDialog({ type: 'discard' })}>
-        Discard workout
-      </Button>
+      {!guide && (
+        <Button className="w-full mt-4" variant="ghost" onClick={() => setDialog({ type: 'discard' })}>
+          Discard workout
+        </Button>
+      )}
       {party && <DuoCelebration done={() => setParty(false)} />}
       {dialog?.type === 'effort' && (
         <EffortRating
@@ -383,19 +485,14 @@ export default function Training({
             editSet(index, dialog.j, { effort }, { restUntil: Date.now() + rest * 1000 })
             const past = history.flatMap((s) => s.sets).filter((s) => s.name === selected.name)
             const others = [...past, ...selected.sets.filter((s) => s.effort)]
-            if (past.length && score(selected.sets[dialog.j]) > Math.max(...others.map(score)))
-              setParty(true)
+            if (past.length && score(selected.sets[dialog.j]) > Math.max(...others.map(score))) setParty(true)
             dismiss()
           }}
         />
       )}
       {dialog?.type === 'menu' && (
         <Sheet title={selected.name} close={dismiss}>
-          <Button
-            className="w-full"
-            variant="secondary"
-            onClick={() => setDialog({ type: 'info', index })}
-          >
+          <Button className="w-full" variant="secondary" onClick={() => setDialog({ type: 'info', index })}>
             Form guide & history
           </Button>
           <label className="row">
@@ -410,11 +507,7 @@ export default function Training({
             </select>
           </label>
           {items.some((e) => e !== selected && (!selected.group || selected.group !== e.group)) && (
-            <Button
-              className="w-full"
-              variant="secondary"
-              onClick={() => setDialog({ type: 'pair', index })}
-            >
+            <Button className="w-full" variant="secondary" onClick={() => setDialog({ type: 'pair', index })}>
               {selected.group ? 'Add to superset' : 'Create superset'}
             </Button>
           )}
@@ -450,11 +543,7 @@ export default function Training({
           >
             Swap exercise
           </Button>
-          <Button
-            className="w-full"
-            variant="ghost"
-            onClick={() => setDialog({ type: 'remove', index })}
-          >
+          <Button className="w-full" variant="ghost" onClick={() => setDialog({ type: 'remove', index })}>
             Remove exercise
           </Button>
         </Sheet>
@@ -479,7 +568,10 @@ export default function Training({
           add={(e) => {
             const { group, rest, target, sets = [{}, {}, {}] } = selected || {}
             const fresh = { ...e, group, rest, target, sets: sets.map(() => ({})) }
-            replaceItems(selected ? items.map((x, k) => (k === index ? fresh : x)) : [...items, fresh])
+            replaceItems(
+              selected ? items.map((x, k) => (k === index ? fresh : x)) : [...items, fresh],
+              selected ? null : 'add',
+            )
           }}
         />
       )}

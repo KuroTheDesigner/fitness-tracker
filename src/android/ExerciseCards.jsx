@@ -349,7 +349,7 @@ export default function ExerciseCards({
                   value={seconds}
                   onChange={(event) => setRest(group, +event.target.value)}
                 >
-                  {[0, 30, 60, 90, 120, 180].map((n) => (
+                  {[0, 30, 60, 75, 90, 120, 180].map((n) => (
                     <option key={n} value={n}>
                       {n ? minutes(n) : 'Off'}
                     </option>

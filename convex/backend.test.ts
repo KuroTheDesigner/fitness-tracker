@@ -113,12 +113,64 @@ test('Google sign-up makes one account, linked where you signed up', async () =>
     expect(await person.mutation(api.users.signInWithGoogle, { web })).toHaveProperty('error')
     const { token } = await person.mutation(api.users.signInWithGoogle, { signUp: true, web })
     const account = await t.query(api.mobile.snapshot, { sessionToken: token! })
-    expect(account).toMatchObject({ google: !web, webGoogle: web, state: {} })
+    expect(account).toMatchObject({ google: !web, webGoogle: web, state: {}, setup: 'choose' })
     const again = await person.mutation(api.users.signInWithGoogle, { signUp: true, web })
     expect((await t.query(api.mobile.snapshot, { sessionToken: again.token! }))?.userId).toBe(account?.userId)
     expect(await person.mutation(api.users.signInWithGoogle, { web })).toHaveProperty('token')
   }
   expect(await t.run((ctx) => ctx.db.query('users').collect())).toHaveLength(2)
+})
+
+test('a pre-existing account without a schedule never enters setup, even on Google sign-up', async () => {
+  const { t, google } = await phone()
+  const { token } = await google.mutation(api.users.signInWithGoogle, { signUp: true })
+  const sessionToken = token!
+  expect(await t.query(api.mobile.snapshot, { sessionToken })).toMatchObject({ setup: null, state: {} })
+  expect(await t.mutation(api.mobile.saveState, { sessionToken, state: { plans: '{}' },
+    onboarding: { action: 'start', guide: { day: 'MON', date: '', steps: [] } } })).toBe(false)
+  expect((await t.query(api.mobile.snapshot, { sessionToken }))?.state).toEqual({})
+})
+
+test('first week and guided edits survive sign-in, reset daily and cannot reopen after completion', async () => {
+  const t = convexTest(schema, modules)
+  const { token } = await t.mutation(api.users.signUp, { name: 'New', ...login })
+  const sessionToken = token!
+  const snapshot = () => t.query(api.mobile.snapshot, { sessionToken })
+  expect(await snapshot()).toMatchObject({ setup: 'choose', state: {} })
+  const guide = { day: 'THU', date: new Date().toISOString().slice(0, 10), steps: [] }
+  const state = { week: '[{"day":"THU","active":true}]', plans: '{"THU":[{"name":"Press"}]}' }
+  const start = () => t.mutation(api.mobile.saveState, { sessionToken, state, onboarding: { action: 'start', guide } })
+  await expect(t.mutation(api.mobile.saveState, { sessionToken, state: { ...state, week: '[]' },
+    onboarding: { action: 'start', guide } })).rejects.toThrow()
+  expect(await start()).toBe(true)
+  expect(await start()).toBe(false)
+  const update = (action: 'progress' | 'finish', steps: ('add' | 'pair' | 'split')[], date = guide.date) =>
+    t.mutation(api.mobile.saveState, { sessionToken, state: { plans: state.plans },
+      onboarding: { action, guide: { ...guide, steps, date } } })
+  await update('progress', ['add'], '2020-01-01')
+  expect((await snapshot())?.setup).toEqual(guide)
+  await update('progress', ['add'])
+  const other = await t.mutation(api.users.signIn, login)
+  expect((await t.query(api.mobile.snapshot, { sessionToken: other.token! }))?.setup).toEqual({ ...guide, steps: ['add'] })
+  const userId = (await snapshot())!.userId
+  await t.run((ctx) => ctx.db.patch(userId, { setup: { ...guide, date: '2020-01-01', steps: ['add'] } }))
+  expect((await snapshot())?.setup).toEqual(guide)
+  await expect(update('finish', ['pair', 'split'])).rejects.toThrow()
+  await update('progress', ['add'])
+  await expect(update('finish', ['pair', 'pair'])).rejects.toThrow()
+  await update('finish', ['pair', 'split'])
+  expect(await snapshot()).toMatchObject({ setup: null, history: [], state })
+  expect(await update('progress', ['add'])).toBe(false)
+  expect(await start()).toBe(false)
+})
+
+test('a web-created plan bypasses the Android questionnaire', async () => {
+  const t = convexTest(schema, modules)
+  const { token } = await t.mutation(api.users.signUp, { name: 'Web', ...login })
+  const sessionToken = token!
+  const state = { week: '[{"day":"TUE","active":true}]', plans: '{"TUE":[]}' }
+  await t.mutation(api.mobile.saveState, { sessionToken, state })
+  expect(await t.query(api.mobile.snapshot, { sessionToken })).toMatchObject({ setup: null, state })
 })
 
 test('only the verified issuer for each platform can sign in, sign up or link', async () => {

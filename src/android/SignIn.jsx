@@ -172,7 +172,7 @@ function PasswordResetForm({ label, username: initial = '', submit, busy, edited
   )
 }
 
-function AuthShell({ lines, accentLine, pose = 'neutral', voltState = 'idle', children }) {
+export function AuthShell({ lines, accentLine, pose = 'neutral', voltState = 'idle', action, children }) {
   const isCharged = pose === 'look' || pose === 'surge' || voltState === 'active'
   return (
     <section className={cn('auth-stage', isCharged && 'is-charged')}>
@@ -204,7 +204,7 @@ function AuthShell({ lines, accentLine, pose = 'neutral', voltState = 'idle', ch
           <PlasmaV state={isCharged ? 'active' : 'idle'} size={24} />
           <span>VOLTE</span>
         </div>
-        {config.debug && <span className="brand-dev">DEV</span>}
+        {action || (config.debug && <span className="brand-dev">DEV</span>)}
       </header>
 
       {/* Dominant Hero Stage: Monumental Typography + Living Reactive Volt-V */}

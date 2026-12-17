@@ -1,8 +1,16 @@
 import { defineSchema, defineTable } from 'convex/server'
 import { v } from 'convex/values'
 
+export const workoutGuide = v.object({
+  day: v.string(),
+  date: v.string(),
+  steps: v.array(v.union(v.literal('add'), v.literal('pair'), v.literal('split'))),
+})
+
 export default defineSchema({
   users: defineTable({
+    // Only new accounts opt in. A missing field also covers pre-Volte users without a plan.
+    setup: v.optional(v.union(v.literal('choose'), workoutGuide)),
     name: v.optional(v.string()),
     username: v.optional(v.string()), // Stored in lower case
     passwordHash: v.optional(v.string()),

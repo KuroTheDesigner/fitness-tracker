@@ -188,6 +188,16 @@ Fitness Tracker V1 — UX/Product Expansion Plan (sample-screen aligned)
 ### Bottom navigation acceptance (2026-12-15)
 In isolated 360 px Chromium previews with web and phone styles, each tab selected the correct destination. Only the current icon animated, with over five seconds of rest between gestures. With reduced motion enabled, the current tab remained distinct without movement.
 
+### Volte 2.1.0 onboarding acceptance · 17 December 2026
+
+BR-17 and the onboarding part of BR-18 are restored on Android. New accounts choose their own schedule and complete the guided workout before normal navigation. Older accounts skip setup even without a plan. An existing Monday, Wednesday and Friday schedule is indistinguishable from one a user chose, so all existing schedules remain intact.
+
+The browser test confirmed custom days, recovery after clearing phone storage, completion without a history entry and returning sign-in. Automated tests covered Google and password accounts, old accounts with no schedule and the daily reset. See [PRD.md](PRD.md) for rollout evidence and the migration review.
+
+### Volte 2.0.1 onboarding review · 17 December 2026
+
+BR-17 and the onboarding part of BR-18 remain unmet on Android. Sign-up returned in 1.4.0 without workout-day selection or the first-workout guide. The earlier onboarding acceptance results cover the website. The Android schedule test confirms that new users get a preset plan.
+
 ### Volte 2.0.0 GPU-layered multi-part animation restoration · 17 December 2026
 
 Restored all Volte 2.0.0 multi-part motif choreography (`Volt-V`, `VIG-01`, `Apex Prism`, `Volt-Heart`, `Pin Stack`, `Plasma V`), active BottomNav icon animations (rising ember, alternating fork/knife, counter-swaying flames, lifting barbell, staggered bars, hovering helm), and Sign-In/Rest-pill luminous polish using tightly cropped GPU-compositor-only stacked layers (`transform` + `opacity` only, zero filter/blur/inner-SVG repaints). Verified on **Volte Dev** and installed in-place as signed **Volte 2.0.1** (`versionCode 11`) on the TECNO KL5 (90Hz): idle Stats jank **0.00%–1.00%** (p50 `11 ms`, p90 `14–16 ms`) and interactive 5-tab + scroll jank **0.68%** (`8/1178` frames, p50 `10 ms`, p90 `15 ms`, 0 missed vsyncs), with zero visual alignment drift, zero logcat errors, `16/16` automated tests passing, and zero test writes to live Convex. See [PRD.md](PRD.md) for full measured results.

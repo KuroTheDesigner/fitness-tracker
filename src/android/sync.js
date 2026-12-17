@@ -1,4 +1,4 @@
-import { registerPlugin } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import { ConvexHttpClient } from 'convex/browser'
 import { api } from '../../convex/_generated/api'
 
@@ -55,7 +55,8 @@ export async function signInWithBiometrics() {
 
 // Counts down in a notification and alerts at the end, even with the app closed.
 export const rest = (until) => native.rest({ until: until || 0 }).catch(() => {})
-export const onRestSkipped = (listener) => native.addListener('restSkipped', listener)
+export const onRestSkipped = (listener) =>
+  Capacitor.isNativePlatform() ? native.addListener('restSkipped', listener) : Promise.resolve({ remove() {} })
 
 function begin({ token, error }) {
   if (token) {
@@ -110,8 +111,8 @@ export async function signOut() {
   await native.clearGoogle().catch(() => {})
 }
 
-export const saveState = (state) =>
-  client.mutation(api.mobile.saveState, { sessionToken: session(), state })
+export const saveState = (state, onboarding) =>
+  client.mutation(api.mobile.saveState, { sessionToken: session(), state, onboarding })
 
 export async function refresh() {
   const sessionToken = session()

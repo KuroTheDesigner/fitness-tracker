@@ -6,8 +6,7 @@ export const monday = (date) => startOfWeek(date, { weekStartsOn: 1 })
 export const dayIndex = (date) => (new Date(date).getDay() + 6) % 7
 export const dateOf = (today, i) => addDays(monday(today), i)
 export const todaySession = (history, date) => history.find((s) => isSameDay(s.completedAt, date))
-export const minutes = (seconds) =>
-  Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+export const minutes = (seconds) => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 export const volume = (sets) => sets.reduce((sum, s) => sum + (s.weight || 0) * s.reps, 0)
 export const score = (s) => (Number(s.weight) || 1) * Number(s.reps)
 export const repRanges = ['3-5', '5-8', '8-12', '10-15', '15-20']
@@ -40,26 +39,58 @@ export const muscles = [
   'Other',
 ]
 
-const starter = [
-  ['Goblet squat', 'Quads'],
-  ['Dumbbell press', 'Chest'],
-  ['Dumbbell row', 'Back'],
-  ['Push-up', 'Chest', true],
-  ['Romanian deadlift', 'Hamstrings'],
-  ['Shoulder press', 'Shoulders'],
-  ['Pull-up', 'Back', true],
-  ['Barbell squat', 'Quads'],
-  ['Bench press', 'Chest'],
-  ['Biceps curl', 'Biceps'],
-  ['Triceps pushdown', 'Triceps'],
-  ['Calf raise', 'Calves'],
-  ['Lateral raise', 'Shoulders'],
-  ['Hip thrust', 'Glutes'],
-  ['Crunch', 'Abs', true],
-  ['Bodyweight squat', 'Quads', true],
-  ['Lat pulldown', 'Back'],
-  ['Deadlift', 'Back'],
-].map(([name, muscle, body = false]) => ({ name, muscle, body }))
+// web-final's rotation starts on Sunday. Volte keeps its Monday-first display and A–G labels.
+const rotation = [
+  ['Neutral Grip Dumbbell Press', 'W3M3pIsN_8k'],
+  ['3 Point Dumbbell Row', '6KOclUM8D3A'],
+  ['Dumbbell Romanian Deadlift', 'JCX81Pbcid8'],
+  ['Dumbbell Lateral Raises', 'PzsziW-H-6Y'],
+]
+
+export function firstWeek(chosen, today = new Date()) {
+  const selected = ['SUN', ...days.slice(0, 6)].filter((d) => chosen.includes(d))
+  if (!selected.length) throw new Error('Choose at least one day.')
+  const order = [...days.filter((d) => selected.includes(d)), ...days.filter((d) => !selected.includes(d))]
+  const week = days.map((day) => ({
+    day,
+    name: 'Workout ' + 'ABCDEFG'[order.indexOf(day)],
+    active: selected.includes(day),
+  }))
+  const plans = Object.fromEntries(
+    days.map((day) => {
+      const i = selected.indexOf(day)
+      return [
+        day,
+        i < 0
+          ? []
+          : [0, 1, 2].map((j) => {
+              const [name, video] = rotation[(i + j) % rotation.length]
+              return describe({
+                name,
+                video: 'https://www.youtube.com/watch?v=' + video,
+                count: j === 2 ? 2 : 3,
+                target: j === 2 ? '10-15' : '8-12',
+                rest: j === 2 ? 75 : 90,
+              })
+            }),
+      ]
+    }),
+  )
+  const day = [...days.slice(dayIndex(today)), ...days].find((d) => selected.includes(d))
+  return { week, plans, active: {}, day }
+}
+
+export function dailyGuide(guide, now = new Date()) {
+  const date = now.toISOString().slice(0, 10)
+  return guide.date === date ? guide : { day: guide.day, date, steps: [] }
+}
+
+export function planFromDraft(plans, draft) {
+  return {
+    ...plans,
+    [draft.day]: draft.items.map(({ sets, ...e }) => ({ ...e, count: sets.length })),
+  }
+}
 
 export function catalog(snapshot, personal) {
   const all = [...exercises, ...Object.values(personal.plans).flat(), ...snapshot.library].map(describe)
@@ -67,21 +98,18 @@ export function catalog(snapshot, personal) {
 }
 
 export function schedule(personal) {
-  if (personal.week)
-    return personal.week.map((p) => ({
-      ...p,
-      active: personal.active[p.day] ?? p.active,
-      items: personal.plans[p.day].map(describe),
+  const week =
+    personal.week ||
+    days.map((day, i) => ({
+      day,
+      name: 'Workout ' + 'ABCDEFG'[i],
+      active: false,
     }))
-  // A new account trains Monday, Wednesday and Friday as workouts A, B and C.
-  return days.map((day, i) => {
-    const index = [0, 3, 1, 4, 2, 5, 6][i]
-    const items = Array.from({ length: 3 }, (_, j) => ({
-      ...starter[(index * 3 + j) % starter.length],
-      count: 3,
-    }))
-    return { day, name: 'Workout ' + 'ABCDEFG'[index], items, active: index < 3 }
-  })
+  return week.map((p) => ({
+    ...p,
+    active: personal.active[p.day] ?? p.active,
+    items: (personal.plans[p.day] || []).map(describe),
+  }))
 }
 
 export function startSession(plan) {

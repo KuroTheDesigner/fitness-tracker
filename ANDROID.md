@@ -4,14 +4,17 @@ Use **Vigor** for everyday workouts. **Vigor Dev** is a second copy for trying c
 
 ## Daily use
 
-- Vigor opens on Dashboard. Resume an unfinished workout there or open Workout for the schedule. Dashboard history opens each saved summary and its read-only log.
+- Volte 2.1.0 opens on the dashboard for existing users. Resume an unfinished workout there or open Workout for the schedule. Dashboard history opens each saved summary and its read-only log.
+- New users choose a weekly rhythm, adjust their days and tap **Start first workout**. Only the selected days get exercises. The guide opens the next training day, including today.
+- Add an exercise, choose **Create superset** from an exercise menu, pair two moves, then choose **Move out of superset**. Tap **Finish onboarding** to save the plan and open the dashboard. This does not count as a completed session.
+- Setup needs a connection to start and finish. Unfinished checklists reset at midnight UTC. Your selected days and exercises stay saved. If you entered reps or weights during setup, resume that draft on the same phone.
 - Tap a future workout for a preview. Swipe a day to toggle training or rest, hold it to add or remove training, or drag its grip to exchange days. Routine letters stay with their exercises.
 - Start a workout, enter kilograms when applicable and reps, then tap the check and rate effort. Tap the rating to reopen a set. The three-dot menu includes swap, remove and superset controls.
 - A rest starts when you rate a set. Leave the app and the Tecno shows the seconds left in its island. Tap the island, then the skip button, to end the rest. "Rest over" arrives when time is up.
 - Android Back leaves the draft available through Resume workout. Finish saves only rated sets. Check Dashboard for past sessions and Progress for weekly totals.
 - In a workout, drag an exercise grip onto another exercise heading to create a superset. Drag into a gap to separate or reorder. You can also select multiple exercises from the three-dot menu. Swipe a heading to request removal, then confirm.
 - In Progress, tap either side of the body map for the muscle's weekly target, remaining sets and exercise breakdown. The arrows change weeks. Each primary set earns one and a supporting set earns half. Coverage counts the share of 13 mapped groups worked. Weekly volume averages progress toward their individual targets, capped at 100% per muscle. Extra sets show bright green.
-- Below the map, choose 4, 8 or 12 weeks of load, workout frequency or best sets. The chart ends at the selected week. Bodyweight records compare reps, weighted records compare kg × reps. The top set in a session earns a trophy if it beats the previous record. The PR badge on a completed exercise compares the average work per set to its last session.
+- Below the map, choose 1 week for daily totals or 4, 8 or 12 weeks for weekly totals. Trends covers load, workout frequency, sets and peak sets. The chart ends at the selected week. Bodyweight records compare reps, weighted records compare kg × reps. The top set in a session earns a trophy if it beats the previous record. The PR badge on a completed exercise compares the average work per set to its last session.
 - Change the profile picture, banner or display name in Account. Pictures stay on the phone.
 - A pending count means the phone has saved a workout and is waiting for the server to confirm it. Android schedules background delivery when connected. If you force-stop the app, reopen it to resume work. Account → Sync now retries.
 - The cloud stores finished workouts, the weekly plan, rest times, targets, the food log and your display name. Unfinished workouts and pictures stay on the phone. Clearing app storage or uninstalling loses those and any workout not sent yet. Use an in-place update.

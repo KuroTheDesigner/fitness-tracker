@@ -9,11 +9,21 @@ import './phone.css'
 import BottomNav from '@/components/layout/BottomNav'
 import { PlasmaV } from '@/components/motifs/VigorMotifs'
 import { cached, config, enqueue, onRestSkipped, refresh, rest, saveState, signOut } from './sync'
-import { catalog, finishSession, historyWithPending, schedule, startSession } from './model'
+import {
+  catalog,
+  dailyGuide,
+  finishSession,
+  firstWeek,
+  historyWithPending,
+  planFromDraft,
+  schedule,
+  startSession,
+} from './model'
 import { Overview, Week, Progress, Details, Nutrition, Account } from './Screens'
 import { SignIn } from './SignIn'
 
 const Training = lazy(() => import('./Training'))
+const Onboarding = lazy(() => import('./Onboarding'))
 
 const tabs = ['nutrition', 'dashboard', 'workout', 'progress', 'account']
 // These settings also live in the account, so a new phone gets them back.
@@ -26,13 +36,15 @@ function Tracker() {
   const [tab, setTabState] = useState('dashboard')
   const [tabDir, setTabDir] = useState('fade')
   const [detail, setDetail] = useState(null)
-  const [training, setTraining] = useState(false)
+  const [inWorkout, setTraining] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [dialog, setDialog] = useState(null)
   const [today, setToday] = useState(() => new Date())
   const [personal, setPersonal] = useState(() =>
     snapshot ? JSON.parse(localStorage.getItem('vigor.' + snapshot.userId)) : null,
   )
   const current = useRef(personal)
+  const training = inWorkout || !!personal?.guide
   const checking = useRef(false)
   const touch = useRef(null)
   const persistTimer = useRef(0)
@@ -62,8 +74,17 @@ function Tracker() {
 
   const save = useCallback((patchOrFn, options) => {
     if (!current.current) return false
-    const patch = typeof patchOrFn === 'function' ? patchOrFn(current.current) : patchOrFn
+    const prev = current.current
+    const patch = typeof patchOrFn === 'function' ? patchOrFn(prev) : patchOrFn
     if (!patch) return false
+    if (prev.guide && patch.draft && patch.draft.items !== prev.draft.items) {
+      // Share routine edits with the guide. Weights, reps and ratings stay on this phone.
+      patch.plans = planFromDraft(prev.plans, patch.draft)
+    }
+    // A legacy account with no schedule only saves a week on its first actual plan edit.
+    if (!prev.week && !patch.week && !patch.dirty && (patch.active || patch.plans)) {
+      patch.week = schedule(prev).map(({ day, name, active }) => ({ day, name, active }))
+    }
     const edited = Object.keys(patch).filter((key) => synced.includes(key))
     const dirty = [...new Set([...(current.current.dirty || []), ...edited])]
     const next = { ...current.current, dirty, ...patch }
@@ -90,6 +111,7 @@ function Tracker() {
     try {
       localStorage.setItem('vigor.' + next.userId, JSON.stringify(next))
     } catch {
+      current.current = prev
       setError('Phone storage full. Free space to keep logging.')
       return false
     }
@@ -128,6 +150,8 @@ function Tracker() {
       const remote = data.state || {}
       // A setting stays unsaved until the account holds exactly what this phone holds.
       const dirty = synced.filter((key) => {
+        if (key === 'plans' && local.guide && !data.setup) return false
+        if (!local.week && !local.dirty?.includes(key) && (key === 'plans' || key === 'active')) return false
         const mine = JSON.stringify(local[key])
         if (mine === undefined || mine === remote[key]) return false
         return remote[key] === undefined || local.dirty?.includes(key)
@@ -138,39 +162,75 @@ function Tracker() {
       }
       for (const key of synced)
         if (remote[key] !== undefined && !dirty.includes(key)) next[key] = JSON.parse(remote[key])
-      if (!local.week && !next.week) {
-        const week = schedule(local)
-        next.week = week.map(({ day, name, active }) => ({ day, name, active }))
-        next.plans = Object.fromEntries(week.map((p) => [p.day, p.items]))
-        next.dirty = [...new Set([...dirty, 'week', 'plans'])]
+      const guide = data.setup && data.setup !== 'choose' ? data.setup : null
+      if (guide) {
+        const latest = dailyGuide(guide)
+        const mine = local.guide && dailyGuide(local.guide)
+        next.guide =
+          mine && mine.day === latest.day
+            ? { ...latest, steps: [...new Set([...mine.steps, ...latest.steps])] }
+            : latest
+        if (next.guide.steps.length > latest.steps.length && !dirty.includes('plans')) dirty.push('plans')
+        if (!local.guide || !local.draft || local.draft.day !== guide.day) {
+          const plan = schedule({ ...local, ...next }).find((p) => p.day === guide.day)
+          next.draft = startSession(plan)
+        }
+      } else if (local.guide) {
+        next.guide = null
+        // Keep real set entries available through Resume workout, without logging a tutorial.
+        if (!local.draft?.items.some((e) => e.sets.some((s) => s.weight || s.reps || s.effort)))
+          next.draft = null
+        setDialog(null)
+        setTabState('dashboard')
       }
-      if (!save(next)) setPersonal(current.current)
+      if (!save(next)) {
+        current.current = { ...local, ...next }
+        setPersonal(current.current)
+      }
       setSnapshot(data)
     },
     [save],
   )
 
   const check = useCallback(
-    async (submit = true) => {
-      if (checking.current) return
-      checking.current = true
+    async (submit = true, transition) => {
+      if (checking.current) {
+        if (!transition) return
+        await checking.current
+      }
+      let release
+      checking.current = new Promise((resolve) => {
+        release = resolve
+      })
       if (submit) setState(navigator.onLine ? 'Checking' : 'Offline')
       try {
         flushPersist()
         if (submit) for (const session of current.current?.pending || []) await enqueue(session)
-        const edits = current.current?.dirty || []
-        if (edits.length)
+        const local = current.current
+        const edits = local?.dirty || []
+        if (transition) {
+          const { state, onboarding } = transition
           await saveState(
-            Object.fromEntries(edits.map((key) => [key, JSON.stringify(current.current[key])])),
+            Object.fromEntries(Object.entries(state).map(([k, v]) => [k, JSON.stringify(v)])),
+            onboarding,
+          )
+        } else if (edits.length)
+          await saveState(
+            Object.fromEntries(edits.map((key) => [key, JSON.stringify(local[key])])),
+            local.guide && edits.includes('plans')
+              ? { action: 'progress', guide: dailyGuide(local.guide) }
+              : undefined,
           )
         const data = await refresh()
         load(data)
         setState('Synced')
       } catch (e) {
         setState('Offline')
+        if (transition) setError('Could not save setup. Check your connection and try again.')
         if (e.name === 'QuotaExceededError') setError('Storage full. Free space to update your history.')
       } finally {
         checking.current = false
+        release()
       }
     },
     [flushPersist, load],
@@ -180,7 +240,9 @@ function Tracker() {
     load(cached())
     const syncDate = () => {
       const now = new Date()
-      setToday((prev) => (prev.toDateString() === now.toDateString() ? prev : now))
+      setToday((prev) =>
+        prev.toDateString() === now.toDateString() && prev.getUTCDate() === now.getUTCDate() ? prev : now,
+      )
     }
     const resume = () => {
       syncDate()
@@ -235,6 +297,11 @@ function Tracker() {
     }
   }, [load, check, flushPersist])
 
+  const unsyncedSteps = personal?.guide && personal.dirty?.includes('plans') ? personal.guide.steps.length : 0
+  useEffect(() => {
+    if (unsyncedSteps) check(false)
+  }, [unsyncedSteps, check])
+
   useEffect(() => {
     document.body.classList.toggle('overlay-open', !!dialog)
     return () => document.body.classList.remove('overlay-open')
@@ -244,6 +311,7 @@ function Tracker() {
     const listener = App.addListener('backButton', () => {
       if (dialog) setDialog(dialog.from || null)
       else if (detail) setDetail(null)
+      else if (current.current?.guide) App.minimizeApp()
       else if (training) setTraining(false)
       else if (tab !== 'dashboard') setTab('dashboard')
       else App.minimizeApp()
@@ -301,10 +369,25 @@ function Tracker() {
   if (!snapshot) return <SignIn connect={() => check()} />
 
   const { draft, pending } = personal
-  const routine = () => ({
-    ...personal.plans,
-    [draft.day]: draft.items.map(({ sets, ...e }) => ({ ...e, count: sets.length })),
-  })
+  const routine = () => planFromDraft(personal.plans, draft)
+  const setup = async (chosen) => {
+    if (submitting) return
+    setSubmitting(true)
+    setError('')
+    try {
+      if (chosen) {
+        const { day, ...state } = firstWeek(chosen)
+        await check(false, { state, onboarding: { action: 'start', guide: dailyGuide({ day }) } })
+      } else {
+        await check(false, {
+          state: { plans: routine() },
+          onboarding: { action: 'finish', guide: dailyGuide(personal.guide) },
+        })
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
   const savePlan = () => {
     if (save({ draft: null, plans: routine() })) setTraining(false)
   }
@@ -346,6 +429,13 @@ function Tracker() {
     dialog,
     setDialog,
   }
+
+  if (snapshot.setup === 'choose' && !personal.week && !draft && !history.length)
+    return (
+      <Suspense fallback={null}>
+        <Onboarding key={snapshot.userId} start={setup} busy={submitting} error={error} logout={logout} />
+      </Suspense>
+    )
 
   const renderPage = () => {
     switch (tab) {
@@ -420,18 +510,10 @@ function Tracker() {
             {config.debug && <span className="brand-dev">DEV</span>}
           </b>
           <button
-            className={
-              'status ' + (state === 'Offline' ? 'is-offline' : syncing ? 'is-syncing' : '')
-            }
+            className={'status ' + (state === 'Offline' ? 'is-offline' : syncing ? 'is-syncing' : '')}
             onClick={() => check()}
           >
-            {state === 'Offline' ? (
-              <CloudOff />
-            ) : syncing ? (
-              <RefreshCw />
-            ) : (
-              <CloudCheck />
-            )}
+            {state === 'Offline' ? <CloudOff /> : syncing ? <RefreshCw /> : <CloudCheck />}
             {status}
           </button>
         </header>
@@ -443,10 +525,14 @@ function Tracker() {
         </button>
       )}
       {training && draft ? (
-        <div key="training" className="view-stage view-up">
+        <div key="training" className="view-stage view-up" inert={submitting}>
           <Suspense fallback={null}>
             <Training
               {...props}
+              guide={personal.guide && dailyGuide(personal.guide)}
+              completeGuide={() => setup()}
+              submitting={submitting}
+              logout={logout}
               finish={finish}
               savePlan={savePlan}
               close={() => {
