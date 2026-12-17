@@ -8,7 +8,7 @@ import '@/index.css'
 import './phone.css'
 import BottomNav from '@/components/layout/BottomNav'
 import { PlasmaV } from '@/components/motifs/VigorMotifs'
-import { cached, config, enqueue, onRestSkipped, refresh, rest, saveState, signOut } from './sync'
+import { cached, config, enqueue, onRestChanged, refresh, rest, saveState, signOut } from './sync'
 import {
   catalog,
   dailyGuide,
@@ -147,6 +147,8 @@ function Tracker() {
         }
       }
       const local = current.current
+      if (local.draft?.restUntil && !local.draft.restId)
+        local.draft = { ...local.draft, restId: crypto.randomUUID() }
       const remote = data.state || {}
       // A setting stays unsaved until the account holds exactly what this phone holds.
       const dirty = synced.filter((key) => {
@@ -325,20 +327,20 @@ function Tracker() {
     window.scrollTo(0, 0)
   }, [tab, detail, training])
 
-  const restUntil = personal?.draft?.restUntil
+  // Island changes keep the same command ID. Only local controls restart the service.
+  const restId = personal?.draft?.restId
   useEffect(() => {
-    rest(restUntil)
-  }, [restUntil])
-
-  useEffect(() => {
-    const listener = onRestSkipped(() => {
-      const { draft } = current.current || {}
-      if (draft) save({ draft: { ...draft, restUntil: 0 } })
-    })
+    const apply = (event) => {
+      const draft = current.current?.draft
+      if (event?.id && event.id === draft?.restId)
+        save({ draft: { ...draft, restUntil: event.until, restPaused: event.paused } })
+    }
+    const listener = onRestChanged(apply)
+    rest(current.current?.draft || undefined).then(apply)
     return () => {
       listener.then((l) => l.remove())
     }
-  }, [save])
+  }, [restId, save])
 
   const pWeek = personal?.week
   const pActive = personal?.active

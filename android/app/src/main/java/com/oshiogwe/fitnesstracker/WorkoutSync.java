@@ -103,14 +103,25 @@ public class WorkoutSync extends Plugin {
     }
 
     @Override public void load() {
-        RestTimer.skipped = () -> notifyListeners("restSkipped", new JSObject());
+        RestTimer.changed = () -> notifyListeners("restChanged", timerState());
     }
 
-    // Starts the rest countdown, or stops it when the time has passed.
+    private JSObject timerState() {
+        SharedPreferences prefs = getContext().getSharedPreferences("rest", Context.MODE_PRIVATE);
+        return new JSObject().put("id", prefs.getString("id", ""))
+            .put("until", prefs.getLong("until", 0)).put("paused", prefs.getLong("paused", 0));
+    }
+
+    // On a cold start the island may have changed the timer while the WebView was gone.
     @PluginMethod public void rest(PluginCall call) {
-        if (call.getLong("until", 0L) <= System.currentTimeMillis()) {
+        String id = call.getString("id", "");
+        JSObject state = timerState();
+        if (!id.isEmpty() && id.equals(state.getString("id"))) {
+            call.getData().put("until", state.optLong("until", 0L)).put("paused", state.optLong("paused", 0L));
+        }
+        if (call.getData().optLong("paused", 0L) == 0 && call.getData().optLong("until", 0L) <= System.currentTimeMillis()) {
             getContext().stopService(new Intent(getContext(), RestTimer.class));
-            call.resolve();
+            call.resolve(state);
         } else if (android.os.Build.VERSION.SDK_INT >= 33 && getPermissionState("alerts") != PermissionState.GRANTED) {
             requestPermissionForAlias("alerts", call, "startRest");
         } else startRest(call);
@@ -118,7 +129,9 @@ public class WorkoutSync extends Plugin {
 
     @PermissionCallback private void startRest(PluginCall call) {
         try {
-            getContext().startService(new Intent(getContext(), RestTimer.class).putExtra("until", call.getLong("until")));
+            getContext().startService(new Intent(getContext(), RestTimer.class)
+                .putExtra("id", call.getString("id", "")).putExtra("until", call.getData().optLong("until", 0L))
+                .putExtra("paused", call.getData().optLong("paused", 0L)).putExtra("total", call.getData().optLong("total", 0L)));
             call.resolve();
         } catch (IllegalStateException left) {
             call.reject("Open Volte to start a rest.");

@@ -54,9 +54,11 @@ export async function signInWithBiometrics() {
 }
 
 // Counts down in a notification and alerts at the end, even with the app closed.
-export const rest = (until) => native.rest({ until: until || 0 }).catch(() => {})
-export const onRestSkipped = (listener) =>
-  Capacitor.isNativePlatform() ? native.addListener('restSkipped', listener) : Promise.resolve({ remove() {} })
+export const rest = ({ restId, restUntil, restPaused, restTotal } = {}) =>
+  native.rest({ id: restId || '', until: restUntil || 0, paused: restPaused || 0, total: restTotal || 0 })
+    .catch(() => {})
+export const onRestChanged = (listener) =>
+  Capacitor.isNativePlatform() ? native.addListener('restChanged', listener) : Promise.resolve({ remove() {} })
 
 function begin({ token, error }) {
   if (token) {

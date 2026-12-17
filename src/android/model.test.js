@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { muscleCredits } from '@/utils/volumeMath'
 import {
-  dailyGuide, dailyMax, formVideo, rollingStart, recentRecords,
+  restCommand, dailyGuide, dailyMax, formVideo, rollingStart, recentRecords,
   finishSession,
   firstWeek,
   historyWithPending,
@@ -117,4 +117,13 @@ test('daily maximum uses weight across sessions, recent records use completed hi
   expect(recentRecords(history)).toHaveLength(5)
   expect(recentRecords(history)[0].weight).toBe(10)
   expect(rollingStart(wednesday)).toEqual(new Date(2026, 11, 10))
+})
+
+test('pause preserves milliseconds, resume gives a new deadline and reset waits at full duration', () => {
+  const start = restCommand(30000, 30000, false, 5000)
+  const paused = restCommand(start.restTotal, start.restUntil - 6543, true)
+  expect(paused).toMatchObject({ restPaused: 28457, restUntil: 0 })
+  expect(restCommand(paused.restTotal, paused.restPaused, false, 50000).restUntil).toBe(78457)
+  expect(restCommand(paused.restTotal, paused.restTotal, true).restPaused).toBe(30000)
+  expect(restCommand(0)).toMatchObject({ restUntil: 0, restPaused: 0 })
 })

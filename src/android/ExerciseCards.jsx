@@ -3,7 +3,7 @@ import { Check, ChevronsDown, ChevronsUp, Ellipsis, Plus, Timer, Trash2, Trophy 
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import DragHandle from './DragHandle'
-import { score, minutes } from './model'
+import { score, restCommand, minutes } from './model'
 
 function average(sets) {
   return sets.reduce((n, s) => n + score(s), 0) / (sets.length || 1)
@@ -179,7 +179,7 @@ const SetRow = memo(function SetRow({ s, i, j, body, letter, last, older, best, 
         className={'icon effort ' + (s.effort || '')}
         aria-label={s.effort ? 'Undo ' + s.effort : 'Rate set'}
         disabled={!valid(s, body)}
-        onClick={() => (s.effort ? editSet(i, j, { effort: null }, { restUntil: 0 }) : onRate(i, j))}
+        onClick={() => (s.effort ? editSet(i, j, { effort: null }, restCommand(0)) : onRate(i, j))}
       >
         {s.effort ? (
           <span className="text-xs">{s.effort}</span>
@@ -361,7 +361,7 @@ export default function ExerciseCards({
                   size="sm"
                   variant="secondary"
                   disabled={!seconds}
-                  onClick={() => patch({ restUntil: Date.now() + seconds * 1000 })}
+                  onClick={() => patch(restCommand(seconds * 1000))}
                 >
                   <Timer /> Rest now
                 </Button>

@@ -214,3 +214,13 @@ export function formVideo(link) {
   if (id && /^[\w-]{11}$/.test(id)) return { href, embed: 'https://www.youtube-nocookie.com/embed/' + id }
   return { href, file: /\.(mp4|webm|m4v)$/i.test(pathname) }
 }
+
+// A new command ID distinguishes a local button press from an island update.
+export function restCommand(duration, left = duration, paused = false, now = Date.now()) {
+  return {
+    restId: crypto.randomUUID(),
+    restTotal: duration,
+    restPaused: paused ? Math.max(0, left) : 0,
+    restUntil: !paused && left > 0 ? now + left : 0,
+  }
+}

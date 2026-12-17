@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import ExerciseCards from './ExerciseCards'
-import { ArrowLeft, ArrowUp, Check, Circle, CircleCheck, Plus, X } from 'lucide-react'
+import { ArrowLeft, ArrowUp, Check, Circle, CircleCheck, Pause, Play, Plus, RotateCcw, SkipForward } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import EffortRating from '@/components/workout/EffortRating'
 import { DuoCelebration, Vig01, VoltHeart } from '@/components/motifs/VigorMotifs'
 import { Guide, Sheet } from './Screens'
-import { dailyGuide, minutes, muscles, repRanges, score } from './model'
+import { dailyGuide, minutes, muscles, repRanges, restCommand, score } from './model'
 
-function Clock({ draft, stop, onRestChange, guide }) {
+function Clock({ draft, patch, onRestChange, guide }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     const interval = setInterval(() => setNow(Date.now()), 500)
     return () => clearInterval(interval)
   }, [])
-  const remaining = Math.ceil((draft.restUntil - now) / 1000)
+  const paused = draft.restPaused
+  const remaining = Math.ceil((paused || draft.restUntil - now) / 1000)
+  const total = draft.restTotal || remaining * 1000
   const resting = remaining > 0
   useEffect(() => {
     onRestChange?.(resting)
@@ -27,11 +29,22 @@ function Clock({ draft, stop, onRestChange, guide }) {
       </small>
     )
   return resting ? (
-    <button className="status rest-pill tabular" onClick={stop}>
-      <VoltHeart state="rest" size={22} />
-      Rest {minutes(remaining)}
-      <X size={14} />
-    </button>
+    <div className="status rest-pill tabular !gap-0 !p-0">
+      <button
+        aria-label={paused ? 'Resume rest' : 'Pause rest'}
+        className="flex items-center gap-1 p-2"
+        onClick={() => patch(restCommand(total, paused || draft.restUntil - Date.now(), !paused))}
+      >
+        {paused ? <Play size={16} /> : <Pause size={16} />}
+        {minutes(remaining)}
+      </button>
+      <button aria-label="Reset rest" className="p-2" onClick={() => patch(restCommand(total, total, true))}>
+        <RotateCcw size={16} />
+      </button>
+      <button aria-label="Skip rest" className="p-2" onClick={() => patch(restCommand(0))}>
+        <SkipForward size={16} />
+      </button>
+    </div>
   ) : (
     <span className="cockpit-heart-clock">
       <VoltHeart state="active" size={20} />
@@ -383,7 +396,6 @@ export default function Training({
   )
   const openMenu = useCallback((type, idx) => setDialog({ type, index: idx }), [setDialog])
   const openEffort = useCallback((idx, j) => setDialog({ type: 'effort', index: idx, j }), [setDialog])
-  const stopRest = useCallback(() => patch({ restUntil: 0 }), [patch])
   const progress = count / (all.length || 1)
   const spotterState = allComplete ? 'pr' : resting ? 'rest' : count > 0 ? 'active' : 'idle'
   return (
@@ -391,7 +403,7 @@ export default function Training({
       <div className="training-cockpit">
         {guide ? (
           <div className="row">
-            <Clock guide draft={draft} stop={stopRest} onRestChange={setResting} />
+            <Clock guide draft={draft} patch={patch} onRestChange={setResting} />
             <button className="status" onClick={() => window.scrollTo(0, 0)}>
               <ArrowUp size={16} />
               {guide.steps.length === 3 ? 'Finish setup' : 'Guide · ' + guide.steps.length + '/3'}
@@ -402,7 +414,7 @@ export default function Training({
             <button className="icon" onClick={close} aria-label="Save and go back">
               <ArrowLeft />
             </button>
-            <Clock draft={draft} stop={stopRest} onRestChange={setResting} />
+            <Clock draft={draft} patch={patch} onRestChange={setResting} />
             {untouched ? (
               <Button variant="secondary" disabled={!all.length} size="sm" onClick={savePlan}>
                 Save plan
@@ -482,7 +494,7 @@ export default function Training({
             // A superset shows and uses the rest time of its first exercise.
             const first = (selected.group && items.find((e) => e.group === selected.group)) || selected
             const rest = first.rest ?? personal.rest
-            editSet(index, dialog.j, { effort }, { restUntil: Date.now() + rest * 1000 })
+            editSet(index, dialog.j, { effort }, restCommand(rest * 1000))
             const past = history.flatMap((s) => s.sets).filter((s) => s.name === selected.name)
             const others = [...past, ...selected.sets.filter((s) => s.effort)]
             if (past.length && score(selected.sets[dialog.j]) > Math.max(...others.map(score))) setParty(true)
