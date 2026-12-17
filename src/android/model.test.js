@@ -1,7 +1,16 @@
 import { expect, test } from 'vitest'
 import { muscleCredits } from '@/utils/volumeMath'
 import {
-  restCommand, dailyGuide, dailyMax, formVideo, rollingStart, recentRecords,
+  dailyGuide,
+  dailyMax,
+  draftWrite,
+  formVideo,
+  needsBackup,
+  recentRecords,
+  reconcileDraft,
+  recoverDraft,
+  restCommand,
+  rollingStart,
   finishSession,
   firstWeek,
   historyWithPending,
@@ -126,4 +135,25 @@ test('pause preserves milliseconds, resume gives a new deadline and reset waits 
   expect(restCommand(paused.restTotal, paused.restPaused, false, 50000).restUntil).toBe(78457)
   expect(restCommand(paused.restTotal, paused.restTotal, true).restPaused).toBe(30000)
   expect(restCommand(0)).toMatchObject({ restUntil: 0, restPaused: 0 })
+})
+
+test('offline draft recovery preserves gaps, rejects stale edits and ignores queued finishes', () => {
+  const draft = startSession(plans[0])
+  draft.items[0].sets = [{ reps: '2' }, { weight: '35', reps: '8', effort: 'ideal' }, {}]
+  const empty = { pending: [] }
+  const data = { history: [], drafts: [] }
+  const legacy = reconcileDraft({ ...empty, draft }, data)
+  expect(needsBackup(legacy)).toBe(true)
+  const row = draftWrite(legacy.draft)
+  data.drafts = [row]
+  const restored = recoverDraft(row)
+  expect(restored.items[0].sets).toEqual([{}, draft.items[0].sets[1], {}])
+  expect(needsBackup({ draft: restored })).toBe(false)
+  expect(reconcileDraft(empty, data).draft).toEqual(restored)
+  expect(reconcileDraft({ pending: [row] }, data)).toEqual({})
+  expect(reconcileDraft({ ...empty, discarded: [row] }, data)).toEqual({})
+  const newer = { ...empty, draft: { ...legacy.draft, version: 'next' } }
+  expect(reconcileDraft(newer, data, legacy).draft).toMatchObject({ base: row.version, version: 'next' })
+  expect(reconcileDraft(newer, data).conflict).toBe(row)
+  expect(reconcileDraft({ ...empty, draft: restored }, { ...data, drafts: [] }).draft).toBeNull()
 })

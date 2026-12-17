@@ -58,6 +58,7 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
   const [body, setBody] = useState(false)
   const [muscle, setMuscle] = useState('Chest')
   const [secondary, setSecondary] = useState([])
+  const [equipment, setEquipment] = useState('')
   const [video, setVideo] = useState('')
   const [selected, setSelected] = useState([])
   const [filter, setFilter] = useState('')
@@ -117,6 +118,14 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
                 Bodyweight
               </label>
             </div>
+            <input
+              className="w-full"
+              aria-label="Equipment"
+              placeholder="Equipment, e.g. bench and dumbbells"
+              maxLength={120}
+              value={equipment}
+              onChange={(e) => setEquipment(e.target.value)}
+            />
             <p>Also works</p>
             <div className="flex flex-wrap gap-2">
               {muscles
@@ -157,8 +166,9 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
                   muscle,
                   body,
                   secondary: secondary.filter((m) => m !== muscle),
+                  equipment: equipment.trim() || undefined,
                   video: video || undefined,
-                })
+                }, true)
               }
             >
               Create exercise
@@ -190,7 +200,7 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
                   <div>
                     <b>{e.name}</b>
                     <p>
-                      {e.muscle} · {e.body ? 'Bodyweight' : 'Weighted'}
+                      {e.muscle} · {e.equipment || (e.body ? 'Bodyweight' : 'Weighted')}
                     </p>
                   </div>
                   {pair && selected.includes(e.index) ? (
@@ -349,11 +359,12 @@ export default function Training({
   const index = dialog?.index
   const selected = items[index]
   const replaceItems = useCallback(
-    (listOrFn, step) => {
+    (listOrFn, step, custom) => {
       save((cur) => {
         if (!cur?.draft) return null
         const list = typeof listOrFn === 'function' ? listOrFn(cur.draft.items) : listOrFn
         const patch = { draft: { ...cur.draft, items: cleanGroups(list) } }
+        if (custom) patch.custom = [...(cur.custom || []), custom]
         if (cur.guide && step) {
           const today = dailyGuide(cur.guide)
           patch.guide = { ...today, steps: [...new Set([...today.steps, step])] }
@@ -577,12 +588,13 @@ export default function Training({
           used={items.map((e) => e.name.toLowerCase())}
           close={dismiss}
           swap={selected}
-          add={(e) => {
+          add={(e, custom) => {
             const { group, rest, target, sets = [{}, {}, {}] } = selected || {}
             const fresh = { ...e, group, rest, target, sets: sets.map(() => ({})) }
             replaceItems(
               selected ? items.map((x, k) => (k === index ? fresh : x)) : [...items, fresh],
               selected ? null : 'add',
+              custom && e,
             )
           }}
         />

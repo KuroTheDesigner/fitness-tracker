@@ -186,3 +186,46 @@ test('only the verified issuer for each platform can sign in, sign up or link', 
   expect(await t.run((ctx) => ctx.db.get(userId))).toMatchObject({ androidGoogleSubject: 'google-1' })
   expect(await t.run((ctx) => ctx.db.query('users').collect())).toHaveLength(2)
 })
+
+test('drafts and equipment follow the account, with no history until Finish', async () => {
+  const { t, sessionToken, userId } = await phone()
+  const auth = { sessionToken, owner: userId }
+  const exercise = { name: 'Floor row', equipment: 'Bench and dumbbells', body: false, muscle: 'Back' }
+  const item = { ...exercise, count: 2, sets: [{ number: 2, weight: 10, reps: 8, effort: 'ideal' as const }] }
+  const draft = { day: 'WED', started: Date.now(), name: 'Workout A', items: [item] }
+  const first = { ...auth, clientId: 'one', version: 'a', draft }
+  const read = () => t.query(api.mobile.snapshot, { sessionToken })
+  await t.mutation(api.mobile.saveExercise, { ...auth, exercise })
+  await t.mutation(api.mobile.saveExercise, { ...auth, exercise })
+  expect((await read())?.library).toMatchObject([exercise])
+  expect(await t.mutation(api.mobile.saveDraft, first)).toBe(true)
+  expect(await t.mutation(api.mobile.saveDraft, first)).toBe(true)
+  expect(await t.mutation(api.mobile.saveDraft, { ...first, sessionToken: 'bad' })).toBe(false)
+  await t.mutation(api.users.setLogin, { sessionToken, ...login })
+  const other = (await t.mutation(api.users.signIn, login)).token!
+  const second = await t.query(api.mobile.snapshot, { sessionToken: other })
+  expect(second?.history).toEqual([])
+  expect(second?.drafts).toMatchObject([{ clientId: 'one', version: 'a', draft }])
+  const undo = { ...draft, items: [{ ...item, sets: [] }] }
+  expect(await t.mutation(api.mobile.saveDraft, { ...first, base: 'a', version: 'b', draft: undo })).toBe(true)
+  expect(await t.mutation(api.mobile.saveDraft, { ...first, base: 'a', version: 'c' })).toBe(false)
+  expect((await read())?.drafts[0].draft?.items[0].sets).toEqual([])
+  const upload = { ...auth, clientId: 'one', name: draft.name, items: [item], completedAt: Date.now(), duration: 2 }
+  await t.mutation(api.mobile.upload, upload)
+  await t.mutation(api.mobile.upload, upload)
+  expect(await t.mutation(api.mobile.saveDraft, first)).toBe(false)
+  expect((await read())?.history).toHaveLength(1)
+  expect((await read())?.drafts).toEqual([])
+  expect((await read())?.library).toMatchObject([exercise])
+  const discarded = { ...first, clientId: 'two' }
+  await t.mutation(api.mobile.saveDraft, discarded)
+  await t.mutation(api.mobile.saveDraft, { ...discarded, draft: null, version: 'd', base: 'a' })
+  expect(await t.mutation(api.mobile.saveDraft, discarded)).toBe(false)
+  expect((await read())?.drafts).toEqual([])
+  await expect(t.mutation(api.mobile.saveDraft, {
+    ...first, clientId: 'invalid', draft: { ...draft, items: [{ ...item, count: 1 }] },
+  })).rejects.toThrow()
+  const stranger = await t.mutation(api.users.signUp, { ...login, name: 'Other', username: 'other' })
+  expect((await t.query(api.mobile.snapshot, { sessionToken: stranger.token! }))?.library).toEqual([])
+  expect(await t.mutation(api.mobile.saveDraft, { ...first, sessionToken: stranger.token! })).toBe(false)
+})

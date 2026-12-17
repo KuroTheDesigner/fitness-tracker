@@ -93,7 +93,8 @@ export function planFromDraft(plans, draft) {
 }
 
 export function catalog(snapshot, personal) {
-  const all = [...exercises, ...Object.values(personal.plans).flat(), ...snapshot.library].map(describe)
+  const all = [...exercises, ...Object.values(personal.plans).flat(), ...snapshot.library,
+    ...(personal.custom || [])].map(describe)
   return Array.from(new Map(all.map((e) => [e.name.toLowerCase(), e])).values())
 }
 
@@ -130,7 +131,10 @@ export function finishSession(draft, owner) {
     clientId: draft.clientId,
     completedAt,
     duration: Math.max(0, Math.floor((completedAt - draft.started) / 1000)),
-    items: draft.items.map(({ id, name, muscle, secondary, video, body, group, sets }) => ({
+    items: draft.items.map(({ id, name, muscle, secondary, video, equipment, body, group, sets, target, rest }) => ({
+      equipment,
+      target,
+      rest,
       secondary,
       video,
       id,
@@ -163,7 +167,7 @@ export function historyWithPending(snapshot, pending) {
       const sets = p.items.flatMap((e) =>
         e.sets.map((s) => ({
           ...s,
-          ...describe({ name: e.name, muscle: e.muscle, secondary: e.secondary, body: e.body }),
+          ...describe({ name: e.name, muscle: e.muscle, secondary: e.secondary, body: e.body, video: e.video, equipment: e.equipment }),
         })),
       )
       return { ...p, id: p.clientId, sets, completedSets: sets.length, pending: true }
@@ -223,4 +227,51 @@ export function restCommand(duration, left = duration, paused = false, now = Dat
     restPaused: paused ? Math.max(0, left) : 0,
     restUntil: !paused && left > 0 ? now + left : 0,
   }
+}
+
+// Unrated inputs and live timer state belong to this phone. Send only completed rows
+// and their original positions so gaps and supersets survive recovery.
+export function draftWrite(draft) {
+  const { clientId, base, version, started, day, name } = draft
+  const { items } = finishSession(draft)
+  return { clientId, base, version, draft: { day, started, name, items } }
+}
+
+export function recoverDraft({ clientId, version, draft }) {
+  return {
+    ...draft, clientId, version, base: version,
+    items: draft.items.map(({ sets, ...entry }) => {
+      const rows = Array.from({ length: entry.count }, () => ({}))
+      for (const { number, weight, reps, effort } of sets)
+        rows[number - 1] = { weight: weight ? String(weight) : '', reps: String(reps), effort }
+      return { ...describe(entry), sets: rows }
+    }),
+  }
+}
+
+export const hasRatedSets = (draft) => draft.items.some((e) => e.sets.some((s) => s.effort))
+export const needsBackup = (p) =>
+  !!(p?.custom?.length || p?.discarded?.length ||
+    (p?.draft?.version && p.draft.version !== p.draft.base && !p.conflict))
+
+export function reconcileDraft(local, data, sent) {
+  if (!data.drafts) return {}
+  const { draft, pending, discarded = [] } = local
+  const available = data.drafts.filter((d) =>
+    ![...pending, ...discarded].some((s) => s.clientId === d.clientId))
+  if (!draft) {
+    if (local.guide || !available.length) return {}
+    return { draft: recoverDraft(available.at(-1)) }
+  }
+  if (!draft.version) return hasRatedSets(draft) ? { draft: { ...draft, version: crypto.randomUUID() } } : {}
+  const remote = available.find((d) => d.clientId === draft.clientId)
+  if (remote && (remote.version === draft.version || remote.version === sent?.draft?.version))
+    return { draft: { ...draft, base: remote.version }, conflict: null }
+  if (!remote && !draft.base && !data.history.some((s) => s.id === draft.clientId)) return {}
+  if (remote && remote.version === draft.base) return {}
+  if (!remote && draft.version === draft.base &&
+      !draft.items.some((e) => e.sets.some((s) => !s.effort && (s.weight || s.reps))))
+    return { draft: null, conflict: null }
+  // Never replace a workout under an open effort or exercise dialog.
+  return { conflict: remote || { closed: true } }
 }

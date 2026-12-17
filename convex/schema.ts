@@ -7,6 +7,39 @@ export const workoutGuide = v.object({
   steps: v.array(v.union(v.literal('add'), v.literal('pair'), v.literal('split'))),
 })
 
+export const exercise = v.object({
+  name: v.string(),
+  muscle: v.string(),
+  secondary: v.optional(v.array(v.string())),
+  video: v.optional(v.string()),
+  body: v.boolean(),
+  equipment: v.optional(v.string()),
+})
+
+export const item = v.object({
+  ...exercise.fields,
+  rest: v.optional(v.number()),
+  target: v.optional(v.string()),
+  count: v.number(),
+  group: v.optional(v.string()),
+  id: v.optional(v.id('exercises')),
+  sets: v.array(
+    v.object({
+      number: v.number(),
+      weight: v.number(),
+      reps: v.number(),
+      effort: v.union(v.literal('easy'), v.literal('ideal'), v.literal('max')),
+    }),
+  ),
+})
+
+export const draft = v.object({
+  day: v.string(),
+  started: v.number(),
+  name: v.string(),
+  items: v.array(item),
+})
+
 export default defineSchema({
   users: defineTable({
     // Only new accounts opt in. A missing field also covers pre-Volte users without a plan.
@@ -38,7 +71,16 @@ export default defineSchema({
     value: v.string(),
   }).index('by_user_key', ['userId', 'key']),
 
+  // Leave a small marker on discard so delayed saves cannot reopen the workout.
+  workoutDrafts: defineTable({
+    userId: v.id('users'),
+    clientId: v.string(),
+    version: v.string(),
+    draft: v.union(draft, v.null()),
+  }).index('by_user_client', ['userId', 'clientId']),
+
   exercises: defineTable({
+    body: v.optional(v.boolean()),
     name: v.string(),
     primary_muscle: v.optional(v.string()),
     secondary_muscles: v.optional(v.array(v.string())),

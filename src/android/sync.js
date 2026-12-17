@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { ConvexHttpClient } from 'convex/browser'
+import { draftWrite } from './model'
 import { api } from '../../convex/_generated/api'
 
 const native = registerPlugin('WorkoutSync')
@@ -140,3 +141,14 @@ export async function refresh() {
 
 export const enqueue = (workout) =>
   native.enqueue({ args: { ...workout, sessionToken: session() } })
+
+export async function backup(personal) {
+  const { userId: owner, draft, discarded = [], custom = [], conflict } = personal
+  const auth = { sessionToken: session(), owner }
+  if (draft?.version && draft.version !== draft.base && !conflict)
+    await client.mutation(api.mobile.saveDraft, { ...auth, ...draftWrite(draft) })
+  for (const change of discarded)
+    await client.mutation(api.mobile.saveDraft, { ...auth, ...change })
+  for (const exercise of custom)
+    await client.mutation(api.mobile.saveExercise, { ...auth, exercise })
+}

@@ -8,13 +8,17 @@ import '@/index.css'
 import './phone.css'
 import BottomNav from '@/components/layout/BottomNav'
 import { PlasmaV } from '@/components/motifs/VigorMotifs'
-import { cached, config, enqueue, onRestChanged, refresh, rest, saveState, signOut } from './sync'
+import { backup, cached, config, enqueue, onRestChanged, refresh, rest, saveState, signOut } from './sync'
 import {
   catalog,
   dailyGuide,
   finishSession,
   firstWeek,
+  hasRatedSets,
   historyWithPending,
+  needsBackup,
+  reconcileDraft,
+  recoverDraft,
   planFromDraft,
   schedule,
   startSession,
@@ -46,6 +50,7 @@ function Tracker() {
   const current = useRef(personal)
   const training = inWorkout || !!personal?.guide
   const checking = useRef(false)
+  const again = useRef(false)
   const touch = useRef(null)
   const persistTimer = useRef(0)
 
@@ -77,8 +82,21 @@ function Tracker() {
     const prev = current.current
     const patch = typeof patchOrFn === 'function' ? patchOrFn(prev) : patchOrFn
     if (!patch) return false
-    if (prev.guide && patch.draft && patch.draft.items !== prev.draft.items) {
-      // Share routine edits with the guide. Weights, reps and ratings stay on this phone.
+    if (!options?.remote && prev.draft && 'draft' in patch) {
+      const old = prev.draft
+      if (!patch.draft) {
+        patch.conflict = null
+        if (!patch.pending && old.version)
+          patch.discarded = [...(prev.discarded || []), {
+            clientId: old.clientId, base: old.base, previous: old.version, version: crypto.randomUUID(), draft: null,
+          }]
+      } else if (!options?.defer && (patch.draft.items !== old.items || patch.draft.day !== old.day) &&
+                 (old.version || hasRatedSets(patch.draft))) {
+        patch.draft = { ...patch.draft, version: crypto.randomUUID() }
+      }
+    }
+    if (!options?.remote && prev.guide && patch.draft && patch.draft.items !== prev.draft.items) {
+      // Share routine edits with the guide separately from the rated sets.
       patch.plans = planFromDraft(prev.plans, patch.draft)
     }
     // A legacy account with no schedule only saves a week on its first actual plan edit.
@@ -120,7 +138,7 @@ function Tracker() {
   }, [])
 
   const load = useCallback(
-    (data) => {
+    (data, sent) => {
       if (!data) {
         if (persistTimer.current) {
           clearTimeout(persistTimer.current)
@@ -164,6 +182,15 @@ function Tracker() {
       }
       for (const key of synced)
         if (remote[key] !== undefined && !dirty.includes(key)) next[key] = JSON.parse(remote[key])
+      if (sent?.userId === local.userId) {
+        next.custom = local.custom?.filter((e) => !sent.custom?.includes(e))
+        next.discarded = local.discarded?.filter((d) => !sent.discarded?.includes(d))
+      }
+      Object.assign(next, reconcileDraft({ ...local, ...next }, data, sent))
+      if (next.draft === null || next.conflict) {
+        setDialog(null)
+        setTraining(false)
+      }
       const guide = data.setup && data.setup !== 'choose' ? data.setup : null
       if (guide) {
         const latest = dailyGuide(guide)
@@ -173,7 +200,7 @@ function Tracker() {
             ? { ...latest, steps: [...new Set([...mine.steps, ...latest.steps])] }
             : latest
         if (next.guide.steps.length > latest.steps.length && !dirty.includes('plans')) dirty.push('plans')
-        if (!local.guide || !local.draft || local.draft.day !== guide.day) {
+        if (!(next.draft || local.draft) || next.draft === null) {
           const plan = schedule({ ...local, ...next }).find((p) => p.day === guide.day)
           next.draft = startSession(plan)
         }
@@ -185,7 +212,7 @@ function Tracker() {
         setDialog(null)
         setTabState('dashboard')
       }
-      if (!save(next)) {
+      if (!save(next, { remote: true })) {
         current.current = { ...local, ...next }
         setPersonal(current.current)
       }
@@ -197,7 +224,10 @@ function Tracker() {
   const check = useCallback(
     async (submit = true, transition) => {
       if (checking.current) {
-        if (!transition) return
+        if (!transition) {
+          again.current = true
+          return
+        }
         await checking.current
       }
       let release
@@ -209,6 +239,9 @@ function Tracker() {
         flushPersist()
         if (submit) for (const session of current.current?.pending || []) await enqueue(session)
         const local = current.current
+        const sent = needsBackup(local) ? local : null
+        if (sent) await backup(sent)
+        if (local !== null && local?.userId !== current.current?.userId) return
         const edits = local?.dirty || []
         if (transition) {
           const { state, onboarding } = transition
@@ -224,7 +257,7 @@ function Tracker() {
               : undefined,
           )
         const data = await refresh()
-        load(data)
+        load(data, sent)
         setState('Synced')
       } catch (e) {
         setState('Offline')
@@ -233,6 +266,10 @@ function Tracker() {
       } finally {
         checking.current = false
         release()
+        if (again.current) {
+          again.current = false
+          queueMicrotask(() => check(false))
+        }
       }
     },
     [flushPersist, load],
@@ -257,7 +294,7 @@ function Tracker() {
       syncDate()
       if (
         navigator.onLine &&
-        (current.current?.pending.length || current.current?.dirty?.length || ++ticks % 10 === 0)
+        (needsBackup(current.current) || current.current?.pending.length || current.current?.dirty?.length || ++ticks % 10 === 0)
       )
         check(false)
     }, 6000)
@@ -298,6 +335,13 @@ function Tracker() {
       window.removeEventListener('offline', offline)
     }
   }, [load, check, flushPersist])
+
+  const version = personal?.draft?.version
+  const customCount = personal?.custom?.length
+  const discardedCount = personal?.discarded?.length
+  useEffect(() => {
+    if (needsBackup(current.current)) check(false)
+  }, [version, customCount, discardedCount, check])
 
   const unsyncedSteps = personal?.guide && personal.dirty?.includes('plans') ? personal.guide.steps.length : 0
   useEffect(() => {
@@ -345,6 +389,7 @@ function Tracker() {
   const pWeek = personal?.week
   const pActive = personal?.active
   const pPlans = personal?.plans
+  const custom = personal?.custom
   const pPending = personal?.pending
   const plans = useMemo(
     () => (pPlans ? schedule({ week: pWeek, active: pActive, plans: pPlans }) : null),
@@ -355,8 +400,8 @@ function Tracker() {
     [snapshot, pPending],
   )
   const library = useMemo(
-    () => (snapshot && pPlans ? catalog(snapshot, { plans: pPlans }) : []),
-    [snapshot, pPlans],
+    () => (snapshot && pPlans ? catalog(snapshot, { plans: pPlans, custom }) : []),
+    [snapshot, pPlans, custom],
   )
 
   const start = useCallback(
@@ -411,6 +456,12 @@ function Tracker() {
   }
   const logout = async () => {
     try {
+      if (checking.current) await checking.current
+      if (needsBackup(current.current)) await check(false)
+      if (needsBackup(current.current)) {
+        setError('Connect to sync your workout before signing out.')
+        return
+      }
       await signOut()
       load(null)
     } catch {
@@ -463,7 +514,7 @@ function Tracker() {
     }
   }
 
-  const status = pending.length
+  const status = needsBackup(personal) ? (state === 'Offline' ? 'Offline' : 'Saving…') : pending.length
     ? pending.length + ' queued'
     : state === 'Synced'
       ? 'Synced'
@@ -526,7 +577,31 @@ function Tracker() {
           <X size={16} className="shrink-0" />
         </button>
       )}
-      {training && draft ? (
+      {personal.conflict && draft ? (
+        <section className="panel">
+          <h2>{personal.conflict.closed ? 'Workout closed on another phone' : 'Workout changed on another phone'}</h2>
+          <p>Your phone has {draft.items.flatMap((e) => e.sets).filter((s) => s.effort).length} rated sets.</p>
+          {!personal.conflict.closed && (
+            <Button className="w-full my-3" onClick={() => {
+              if (save({
+                draft: { ...draft, base: personal.conflict.version, version: crypto.randomUUID() },
+                conflict: null,
+              }, { remote: true })) setTraining(true)
+            }}>
+              Keep this phone’s copy
+            </Button>
+          )}
+          <Button className="w-full mt-2" variant="secondary" onClick={() => {
+            const copy = personal.conflict.closed ? null : recoverDraft(personal.conflict)
+            if (save({ draft: copy, conflict: null }, { remote: true })) {
+              setDialog(null)
+              setTraining(!!copy)
+            }
+          }}>
+            {personal.conflict.closed ? 'Clear local copy' : 'Use account copy'}
+          </Button>
+        </section>
+      ) : training && draft ? (
         <div key="training" className="view-stage view-up" inert={submitting}>
           <Suspense fallback={null}>
             <Training
