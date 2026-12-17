@@ -6,6 +6,7 @@ import '@fontsource/bebas-neue/latin-400.css'
 import '@fontsource-variable/outfit'
 import '@/index.css'
 import './phone.css'
+import { Button } from '@/components/ui/Button'
 import BottomNav from '@/components/layout/BottomNav'
 import { PlasmaV } from '@/components/motifs/VigorMotifs'
 import { backup, cached, config, enqueue, onRestChanged, refresh, rest, saveState, signOut } from './sync'
@@ -13,6 +14,8 @@ import {
   catalog,
   dailyGuide,
   finishSession,
+  finishStatus,
+  nextVersion,
   firstWeek,
   hasRatedSets,
   historyWithPending,
@@ -88,11 +91,11 @@ function Tracker() {
         patch.conflict = null
         if (!patch.pending && old.version)
           patch.discarded = [...(prev.discarded || []), {
-            clientId: old.clientId, base: old.base, previous: old.version, version: crypto.randomUUID(), draft: null,
+            clientId: old.clientId, base: old.base, version: nextVersion(old), draft: null,
           }]
       } else if (!options?.defer && (patch.draft.items !== old.items || patch.draft.day !== old.day) &&
                  (old.version || hasRatedSets(patch.draft))) {
-        patch.draft = { ...patch.draft, version: crypto.randomUUID() }
+        patch.draft = { ...patch.draft, version: nextVersion(old) }
       }
     }
     if (!options?.remote && prev.guide && patch.draft && patch.draft.items !== prev.draft.items) {
@@ -176,15 +179,23 @@ function Tracker() {
         if (mine === undefined || mine === remote[key]) return false
         return remote[key] === undefined || local.dirty?.includes(key)
       })
+      const pending = []
+      const rejected = [...(local.rejected || [])]
+      for (const p of local.pending) {
+        const status = finishStatus(p, data)
+        if (status === 'pending') pending.push(p)
+        if (status === 'conflict') rejected.push(p)
+      }
       const next = {
-        dirty,
-        pending: local.pending.filter((p) => !data.history.some((s) => s.id === p.clientId)),
+        dirty, pending, rejected,
       }
       for (const key of synced)
         if (remote[key] !== undefined && !dirty.includes(key)) next[key] = JSON.parse(remote[key])
       if (sent?.userId === local.userId) {
         next.custom = local.custom?.filter((e) => !sent.custom?.includes(e))
         next.discarded = local.discarded?.filter((d) => !sent.discarded?.includes(d))
+        if (sent.discarded?.some((d) => data.drafts?.some((row) => row.clientId === d.clientId)))
+          setError('Another phone changed this workout. Its newer copy was kept.')
       }
       Object.assign(next, reconcileDraft({ ...local, ...next }, data, sent))
       if (next.draft === null || next.conflict) {
@@ -577,28 +588,40 @@ function Tracker() {
           <X size={16} className="shrink-0" />
         </button>
       )}
+      {personal.rejected?.length > 0 && (
+        <section className="panel">
+          <h2>Workout changed on another phone</h2>
+          <p>These entries from {personal.rejected[0].name} stayed on this phone. They are excluded from history.</p>
+          {personal.rejected[0].items.map((item, i) => item.sets.length > 0 && (
+            <p key={i}><b>{item.name}</b> · {item.sets.map((s) =>
+              (s.weight ? s.weight + ' kg × ' : '') + (s.reps || '–') + ' (' + (s.effort || 'unrated') + ')').join(', ')}</p>
+          ))}
+          <button className="status mt-3" onClick={() => save({ rejected: personal.rejected.slice(1) })}>
+            Dismiss local copy
+          </button>
+        </section>
+      )}
       {personal.conflict && draft ? (
         <section className="panel">
-          <h2>{personal.conflict.closed ? 'Workout closed on another phone' : 'Workout changed on another phone'}</h2>
+          <h2>Workout changed on another phone</h2>
           <p>Your phone has {draft.items.flatMap((e) => e.sets).filter((s) => s.effort).length} rated sets.</p>
-          {!personal.conflict.closed && (
-            <Button className="w-full my-3" onClick={() => {
+          <p>The account has {personal.conflict.draft.items.flatMap((e) => e.sets).length} rated sets.</p>
+          <Button className="w-full my-3" onClick={() => {
               if (save({
-                draft: { ...draft, base: personal.conflict.version, version: crypto.randomUUID() },
+                draft: { ...draft, base: personal.conflict.version, version: nextVersion({}) },
                 conflict: null,
               }, { remote: true })) setTraining(true)
             }}>
               Keep this phone’s copy
-            </Button>
-          )}
+          </Button>
           <Button className="w-full mt-2" variant="secondary" onClick={() => {
-            const copy = personal.conflict.closed ? null : recoverDraft(personal.conflict)
+            const copy = recoverDraft(personal.conflict)
             if (save({ draft: copy, conflict: null }, { remote: true })) {
               setDialog(null)
               setTraining(!!copy)
             }
           }}>
-            {personal.conflict.closed ? 'Clear local copy' : 'Use account copy'}
+            Use account copy
           </Button>
         </section>
       ) : training && draft ? (

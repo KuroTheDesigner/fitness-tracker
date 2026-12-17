@@ -581,7 +581,7 @@ export default function Training({
           confirm={(others) => join(index, others)}
         />
       )}
-      {dialog?.type === 'info' && <Guide exercise={selected} history={history} close={dismiss} />}
+      {dialog?.type === 'info' && <Guide library={library} exercise={selected} history={history} close={dismiss} />}
       {dialog?.type === 'library' && (
         <Library
           library={library}

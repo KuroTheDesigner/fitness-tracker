@@ -1,3 +1,4 @@
+import { canReplace } from '../../convex/revisions'
 import { exercises, describe } from './exercises'
 import { startOfWeek, startOfDay, addDays, isSameDay } from 'date-fns'
 
@@ -127,6 +128,8 @@ export function finishSession(draft, owner) {
   const completedAt = Date.now()
   return {
     owner,
+    version: draft.version,
+    base: draft.base,
     name: draft.name,
     clientId: draft.clientId,
     completedAt,
@@ -207,6 +210,16 @@ export function dailyMax(history, name) {
   return Array.from(days, ([day, weight]) => ({ day, weight })).sort((a, b) => a.day - b.day)
 }
 
+export function guideDetails(exercise, library) {
+  const match = library.find((e) => exercise.id && e.id === exercise.id) ||
+    library.find((e) => e.name.toLowerCase() === exercise.name.toLowerCase())
+  return {
+    ...exercise,
+    video: exercise.video || match?.video,
+    equipment: exercise.equipment || match?.equipment,
+  }
+}
+
 export function formVideo(link) {
   if (!link || !URL.canParse(link)) return {}
   const { protocol, hostname, pathname, searchParams, href } = new URL(link)
@@ -254,6 +267,24 @@ export const needsBackup = (p) =>
   !!(p?.custom?.length || p?.discarded?.length ||
     (p?.draft?.version && p.draft.version !== p.draft.base && !p.conflict))
 
+export function nextVersion(draft) {
+  if (draft.version && draft.version !== draft.base && draft.version.includes(':')) {
+    const [writer, seq] = draft.version.split(':')
+    return writer + ':' + (Number(seq) + 1)
+  }
+  return crypto.randomUUID() + ':1'
+}
+
+export function finishStatus(session, data) {
+  const { clientId, version, base } = session
+  const saved = data.history.find((s) => s.id === clientId)
+  if (saved) return saved.version === version ? 'saved' : 'conflict'
+  const remote = data.drafts?.find((d) => d.clientId === clientId)
+  if (data.discarded?.includes(clientId) || (remote && (!version ||
+      !canReplace(remote.version, base, version)))) return 'conflict'
+  return 'pending'
+}
+
 export function reconcileDraft(local, data, sent) {
   if (!data.drafts) return {}
   const { draft, pending, discarded = [] } = local
@@ -263,15 +294,20 @@ export function reconcileDraft(local, data, sent) {
     if (local.guide || !available.length) return {}
     return { draft: recoverDraft(available.at(-1)) }
   }
-  if (!draft.version) return hasRatedSets(draft) ? { draft: { ...draft, version: crypto.randomUUID() } } : {}
+  if (!draft.version) return hasRatedSets(draft) ? { draft: { ...draft, version: nextVersion(draft) } } : {}
   const remote = available.find((d) => d.clientId === draft.clientId)
   if (remote && (remote.version === draft.version || remote.version === sent?.draft?.version))
     return { draft: { ...draft, base: remote.version }, conflict: null }
-  if (!remote && !draft.base && !data.history.some((s) => s.id === draft.clientId)) return {}
-  if (remote && remote.version === draft.base) return {}
+  if (!remote && !draft.base && !data.discarded?.includes(draft.clientId) && !data.history.some((s) => s.id === draft.clientId)) return {}
+  if (remote && canReplace(remote.version, draft.base, draft.version)) return {}
   if (!remote && draft.version === draft.base &&
       !draft.items.some((e) => e.sets.some((s) => !s.effort && (s.weight || s.reps))))
     return { draft: null, conflict: null }
-  // Never replace a workout under an open effort or exercise dialog.
-  return { conflict: remote || { closed: true } }
+  if (remote) return { conflict: remote }
+  // A different phone already finished or discarded this ID. Keep even partially
+  // typed rows for reference without re-opening it or counting any sets twice.
+  const items = draft.items.map((e) => ({
+    ...e, sets: e.sets.filter((s) => s.weight || s.reps || s.effort),
+  }))
+  return { draft: null, conflict: null, rejected: [...(local.rejected || []), { ...draft, items }] }
 }

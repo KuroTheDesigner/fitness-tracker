@@ -1,5 +1,6 @@
 import { mutation, query } from './_generated/server'
 import { v } from 'convex/values'
+import { canReplace } from './revisions'
 import { account } from './users'
 import type { Infer } from 'convex/values'
 import type { MutationCtx } from './_generated/server'
@@ -55,9 +56,11 @@ export const snapshot = query({
       webGoogle: !!user.webGoogleSubject,
       state: Object.fromEntries(state.map((row) => [row.key, row.value])),
       library,
+      discarded: drafts.filter((d) => !d.draft).map((d) => d.clientId),
       drafts: drafts.flatMap(({ clientId, version, draft }) => draft ? [{ clientId, version, draft }] : []),
       history: sessions.map((s) => ({
         id: s.clientId || s._id,
+        version: s.version,
         name: s.title || 'Workout',
         completedAt: s.completedAt,
         duration: s.duration,
@@ -196,9 +199,9 @@ export const saveExercise = mutation({
 export const saveDraft = mutation({
   args: {
     ...ownerArgs, clientId: v.string(), base: v.optional(v.string()), version: v.string(),
-    previous: v.optional(v.string()), draft: v.union(draft, v.null()),
+    draft: v.union(draft, v.null()),
   },
-  handler: async (ctx, { sessionToken, owner, clientId, base, previous, version, draft }) => {
+  handler: async (ctx, { sessionToken, owner, clientId, base, version, draft }) => {
     const user = await account(ctx, sessionToken)
     if (user?._id !== owner) return false
     if (!clientId || clientId.length > 80 || !version || version.length > 80)
@@ -209,8 +212,7 @@ export const saveDraft = mutation({
     const row = await ctx.db.query('workoutDrafts')
       .withIndex('by_user_client', (q) => q.eq('userId', owner).eq('clientId', clientId)).unique()
     if (row?.version === version) return true
-    // A discard can race the last set's response. Accept either known version.
-    if (row?.draft === null || (row?.version !== base && (draft || row?.version !== previous))) return false
+    if (row?.draft === null || !canReplace(row?.version, base, version)) return false
     if (draft) {
       if (!['MON','TUE','WED','THU','FRI','SAT','SUN'].includes(draft.day) ||
           !Number.isSafeInteger(draft.started) || draft.started < 1 ||
@@ -228,6 +230,8 @@ export const upload = mutation({
     sessionToken: v.string(),
     owner: v.id('users'),
     clientId: v.string(),
+    version: v.optional(v.string()),
+    base: v.optional(v.string()),
     completedAt: v.number(),
     duration: v.number(),
     day: v.optional(v.string()), // Sent by 1.2.1 uploads
@@ -242,7 +246,7 @@ export const upload = mutation({
       .query('workoutHistory')
       .withIndex('by_user_client', (q) => q.eq('userId', userId).eq('clientId', args.clientId))
       .unique()
-    if (exists) return { status: 'saved' }
+    if (exists) return { status: exists.version === args.version ? 'saved' : 'conflict' }
     const { completedAt, duration, clientId, name, items } = args
     const completedSets = items.reduce((n, i) => n + i.sets.length, 0)
     if (
@@ -261,10 +265,13 @@ export const upload = mutation({
 
     const unfinished = await ctx.db.query('workoutDrafts')
       .withIndex('by_user_client', (q) => q.eq('userId', userId).eq('clientId', clientId)).unique()
+    if (unfinished && (!unfinished.draft || !args.version ||
+        !canReplace(unfinished.version, args.base, args.version))) return { status: 'conflict' }
     if (unfinished) await ctx.db.delete(unfinished._id)
     const workoutHistoryId = await ctx.db.insert('workoutHistory', {
       userId,
       clientId,
+      version: args.version,
       completedAt,
       duration,
       title: name,

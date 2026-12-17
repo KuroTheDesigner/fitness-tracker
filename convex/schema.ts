@@ -93,6 +93,7 @@ export default defineSchema({
 
   workoutHistory: defineTable({
     clientId: v.optional(v.string()),
+    version: v.optional(v.string()),
     title: v.optional(v.string()),
     userId: v.id('users'),
     completedAt: v.number(),

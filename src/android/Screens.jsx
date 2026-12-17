@@ -28,7 +28,7 @@ import {
 } from '@/components/motifs/VigorMotifs'
 import { breakdown } from '@/utils/volumeMath'
 import { cn } from '@/lib/utils'
-import { dailyMax, formVideo, recentRecords, score, dateOf, dayIndex, minutes, monday, streak, todaySession, volume } from './model'
+import { guideDetails, dailyMax, formVideo, recentRecords, score, dateOf, dayIndex, minutes, monday, streak, todaySession, volume } from './model'
 
 const Trends = lazy(() => import('./Trends'))
 const VolumeTracker = lazy(() => import('@/components/progress/VolumeTracker'))
@@ -229,7 +229,7 @@ const DayCard = memo(function DayCard({
   )
 })
 
-export function Week({ plans, personal, today, history, save, start, setDetail, dialog, setDialog }) {
+export function Week({ library, plans, personal, today, history, save, start, setDetail, dialog, setDialog }) {
   const [flipped, setFlipped] = useState(null)
   const flipTimer = useRef(0)
   useEffect(() => () => clearTimeout(flipTimer.current), [])
@@ -306,7 +306,7 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
             <h1>{draft ? draft.name : current ? 'Workout complete' : rest ? 'Rest day' : plan.name}</h1>
             <p className="mt-1">
               {draft
-                ? 'In progress · Saved on this device'
+                ? draft.base && draft.base === draft.version ? 'Rated sets synced' : 'In progress · Saved on this device'
                 : current
                   ? setsToday + (setsToday === 1 ? ' set completed today' : ' sets completed today')
                   : rest
@@ -382,6 +382,7 @@ export function Week({ plans, personal, today, history, save, start, setDetail, 
       {dialog?.guide && (
         <Guide
           exercise={dialog.guide}
+          library={library}
           history={history}
           close={() => setDialog(dialog.from)}
         />
@@ -537,7 +538,8 @@ export function Sheet({ title, close, children }) {
   )
 }
 
-export function Guide({ exercise, history, close }) {
+export function Guide({ exercise: entry, library, history, close }) {
+  const exercise = guideDetails(entry, library)
   const video = formVideo(exercise.video)
   const peaks = useMemo(() => dailyMax(history, exercise.name), [history, exercise.name])
   const max = Math.max(...peaks.map((p) => p.weight))
@@ -979,7 +981,7 @@ export function Progress({ history, today, personal, save, dialog, setDialog }) 
           <h1 className="text-4xl !mt-0">Progress</h1>
           <p className="mt-1 tabular">
             {week.length} {week.length === 1 ? 'workout' : 'workouts'} · {records.size}{' '}
-            {records.size === 1 ? 'PR' : 'PRs'}
+            {records.size === 1 ? 'personal best' : 'personal bests'}
           </p>
         </div>
         <ApexPrism state={prismState} size={82} interactive label="Progress emblem" />

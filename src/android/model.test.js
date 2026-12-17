@@ -12,6 +12,9 @@ import {
   restCommand,
   rollingStart,
   finishSession,
+  finishStatus,
+  guideDetails,
+  nextVersion,
   firstWeek,
   historyWithPending,
   planFromDraft,
@@ -156,4 +159,26 @@ test('offline draft recovery preserves gaps, rejects stale edits and ignores que
   expect(reconcileDraft(newer, data, legacy).draft).toMatchObject({ base: row.version, version: 'next' })
   expect(reconcileDraft(newer, data).conflict).toBe(row)
   expect(reconcileDraft({ ...empty, draft: restored }, { ...data, drafts: [] }).draft).toBeNull()
+})
+
+test('an existing plan picks up library form links without replacing its own', () => {
+  const library = [{ name: 'Row', video: 'https://example.org/row.mp4', equipment: 'Bar' }]
+  expect(guideDetails({ name: 'Row' }, library)).toEqual(library[0])
+  expect(guideDetails({ name: 'Row', video: 'my link' }, library).video).toBe('my link')
+})
+
+test('a delayed reply cannot overwrite later work or count a conflicting finish', () => {
+  const draft = { ...startSession(plans[0]), version: 'phone:1' }
+  const data = { history: [], drafts: [draftWrite(draft)] }
+  const newer = { ...draft, version: nextVersion(draft) }
+  newer.items[0].sets[0] = { weight: '9', reps: '6', effort: 'ideal' }
+  expect(finishStatus(newer, data)).toBe('pending')
+  expect(finishStatus({ ...newer, version: 'other:2' }, data)).toBe('conflict')
+  const closed = { history: [], drafts: [], discarded: [draft.clientId] }
+  expect(finishStatus(newer, closed)).toBe('conflict')
+  const local = reconcileDraft({ draft: newer, pending: [] }, closed)
+  expect(local.draft).toBeNull()
+  expect(local.rejected[0].items[0].sets[0].weight).toBe('9')
+  const history = [{ id: draft.clientId, version: 'other:2' }]
+  expect(finishStatus(newer, { history })).toBe('conflict')
 })

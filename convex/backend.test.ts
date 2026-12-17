@@ -210,8 +210,10 @@ test('drafts and equipment follow the account, with no history until Finish', as
   expect(await t.mutation(api.mobile.saveDraft, { ...first, base: 'a', version: 'b', draft: undo })).toBe(true)
   expect(await t.mutation(api.mobile.saveDraft, { ...first, base: 'a', version: 'c' })).toBe(false)
   expect((await read())?.drafts[0].draft?.items[0].sets).toEqual([])
-  const upload = { ...auth, clientId: 'one', name: draft.name, items: [item], completedAt: Date.now(), duration: 2 }
+  const upload = { ...auth, version: 'c', base: 'b', clientId: 'one', name: draft.name, items: [item], completedAt: Date.now(), duration: 2 }
+  expect(await t.mutation(api.mobile.upload, { ...upload, base: 'a' })).toEqual({ status: 'conflict' })
   await t.mutation(api.mobile.upload, upload)
+  expect(await t.mutation(api.mobile.upload, { ...upload, version: 'other' })).toEqual({ status: 'conflict' })
   await t.mutation(api.mobile.upload, upload)
   expect(await t.mutation(api.mobile.saveDraft, first)).toBe(false)
   expect((await read())?.history).toHaveLength(1)
@@ -221,6 +223,11 @@ test('drafts and equipment follow the account, with no history until Finish', as
   await t.mutation(api.mobile.saveDraft, discarded)
   await t.mutation(api.mobile.saveDraft, { ...discarded, draft: null, version: 'd', base: 'a' })
   expect(await t.mutation(api.mobile.saveDraft, discarded)).toBe(false)
+  expect(await t.mutation(api.mobile.upload, { ...upload, clientId: 'two' })).toEqual({ status: 'conflict' })
+  const rapid = { ...first, clientId: 'rapid', version: 'phone:1' }
+  await t.mutation(api.mobile.saveDraft, rapid)
+  expect(await t.mutation(api.mobile.saveDraft, { ...rapid, version: 'phone:3', draft: null })).toBe(true)
+  expect(await t.mutation(api.mobile.saveDraft, { ...rapid, version: 'phone:2' })).toBe(false)
   expect((await read())?.drafts).toEqual([])
   await expect(t.mutation(api.mobile.saveDraft, {
     ...first, clientId: 'invalid', draft: { ...draft, items: [{ ...item, count: 1 }] },

@@ -185,7 +185,9 @@ public class WorkoutSync extends Plugin {
                     while ((line = reader.readLine()) != null) text.append(line);
                     JSONObject reply = new JSONObject(text.toString());
                     if (!"success".equals(reply.optString("status"))) return Result.retry();
-                    if (!"saved".equals(reply.getJSONObject("value").optString("status"))) return Result.failure();
+                    // The WebView retains conflicted sets for review on its next snapshot.
+                    String status = reply.getJSONObject("value").optString("status");
+                    if (!"saved".equals(status) && !"conflict".equals(status)) return Result.failure();
                 }
                 prefs.edit().remove(key).commit();
                 return Result.success();
