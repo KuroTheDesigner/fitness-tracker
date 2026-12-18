@@ -1,5 +1,11 @@
 # Business Requirements Document (BRD)
 
+## Volte 2.2.1 · Reviewing finished workouts · 18 December 2026
+
+Users can revisit a movement from a finished workout, see their best weight and follow a superset round by round. The app records the positions at Finish so later plan edits cannot rearrange a saved workout. It leaves earlier workouts without saved positions ungrouped.
+
+In-memory upload and reload tests verified saved positions without touching live accounts. Browser checks with sample data covered uneven supersets, rating prompts, narrow screens, guide navigation, a meal entry and Lessons from Account.
+
 ## Volte 2.2.0 · Continuity between phones · 17 December 2026
 
 A user can switch phones after a rated set syncs, keep custom exercises without finishing a workout and resume a paused rest on the same phone. Only finished workouts contribute to progress. Daily maximum weights, the last seven days and five recent personal records supplement the existing calendar views.

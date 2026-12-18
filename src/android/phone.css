@@ -95,7 +95,8 @@ button {
     opacity var(--dur-fast) ease,
     box-shadow var(--dur-fast) ease;
 }
-button:disabled {
+button:disabled,
+.effort[aria-disabled='true'] {
   opacity: 0.35;
 }
 button:not(:disabled):active {
@@ -1209,7 +1210,7 @@ b {
 /* Workout Set Rows */
 .set {
   display: grid;
-  grid-template-columns: 26px 1.1fr 1fr 1fr 42px;
+  grid-template-columns: 32px minmax(54px, 1.1fr) minmax(64px, 1fr) minmax(44px, 0.8fr) 41px;
   gap: 5px;
   text-align: center;
   align-items: center;
@@ -1220,6 +1221,9 @@ b {
     background-color 200ms var(--ease-out-quart),
     box-shadow 200ms var(--ease-out-quart),
     color 180ms ease;
+}
+.set > .tabular {
+  font-size: 13px;
 }
 .set input:not([type='checkbox']) {
   padding: 10px 1px;
@@ -1660,7 +1664,8 @@ body.is-dragging .drop-gap.drop-target {
   justify-content: center;
   flex-wrap: wrap;
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  column-gap: 3px;
+  white-space: nowrap;
   color: #c1ccc6;
   font-variant-numeric: tabular-nums;
 }
@@ -1839,8 +1844,19 @@ h3,
 .set .previous {
   min-width: 0;
 }
-.set input[maxlength='7']:not(:placeholder-shown) {
+.previous svg + svg {
+  margin-top: -7px;
+}
+.set input[maxlength='7']:not([type='checkbox']) {
   font-size: 14px;
+}
+@media (max-width: 339px) {
+  .set {
+    gap: 4px;
+  }
+  .exercise-block {
+    padding-inline: 8px;
+  }
 }
 
 /* Hide bottom nav when soft keyboard shrinks viewport */

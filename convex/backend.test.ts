@@ -82,6 +82,22 @@ test('a workout uploads once and keeps a custom exercise', async () => {
   ])
 })
 
+test('snapshot retains the workout order and superset slots even with unrated exercises', async () => {
+  const { t, sessionToken, userId } = await phone()
+  const items = ['Press', 'Row', 'Fly', 'Curl'].map((name, i) => ({
+    name, muscle: 'Chest', body: false, count: 3, group: i < 3 ? 'pair' : undefined,
+    sets: [[1, 3], [], [1, 2], [1]][i].map((number) => ({ number, reps: 9, weight: 10, effort: 'ideal' as const })),
+  }))
+  await t.mutation(api.mobile.upload, {
+    sessionToken, owner: userId, clientId: 'pair', completedAt: Date.now(), duration: 60, name: 'A', items,
+  })
+  const snapshot = await t.query(api.mobile.snapshot, { sessionToken })
+  expect(snapshot?.history[0].sets).toMatchObject([
+    { block: 0, slot: 0, number: 1 }, { block: 0, slot: 0, number: 3 },
+    { block: 0, slot: 2, number: 1 }, { block: 0, slot: 2, number: 2 }, { block: 3, number: 1 },
+  ])
+})
+
 test('the website signs up an account that the app can open', async () => {
   const t = convexTest(schema, modules)
   expect(await t.mutation(api.users.signUp, { name: ' ', ...login })).toHaveProperty('error')

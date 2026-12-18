@@ -1,4 +1,5 @@
 import { canReplace } from '../../convex/revisions'
+import { positions } from '../../convex/layout'
 import { exercises, describe } from './exercises'
 import { startOfWeek, startOfDay, addDays, isSameDay } from 'date-fns'
 
@@ -171,9 +172,11 @@ export function historyWithPending(snapshot, pending) {
   const local = pending
     .filter((p) => !cloud.some((s) => s.id === p.clientId))
     .map((p) => {
-      const sets = p.items.flatMap((e) =>
+      const layout = positions(p.items)
+      const sets = p.items.flatMap((e, i) =>
         e.sets.map((s) => ({
           ...s,
+          ...layout[i],
           ...describe({ name: e.name, muscle: e.muscle, secondary: e.secondary, body: e.body, video: e.video, equipment: e.equipment }),
         })),
       )
@@ -195,6 +198,34 @@ export function historyWithPending(snapshot, pending) {
     }
   }
   return history.reverse()
+}
+
+export function slotLetter(slot) {
+  if (slot == null) return ''
+  return (slot >= 26 ? String.fromCharCode(64 + Math.floor(slot / 26)) : '') +
+    String.fromCharCode(65 + (slot % 26))
+}
+
+export function replayGroups(sets) {
+  const cards = new Map()
+  // Older logs have no recorded positions. Keep their original exercise order.
+  for (const row of [...sets].sort((a, b) =>
+    (a.block ?? 0) - (b.block ?? 0) || (a.slot ?? 0) - (b.slot ?? 0))) {
+    const key = row.block ?? row.exerciseId ?? row.name
+    if (!cards.has(key)) cards.set(key, { names: new Map(), sets: [] })
+    const card = cards.get(key)
+    const letter = slotLetter(row.slot)
+    card.names.set(letter, row.name)
+    card.sets.push({ ...row, letter })
+  }
+  for (const card of cards.values()) card.sets.sort((a, b) => a.number - b.number)
+  return [...cards.values()]
+}
+
+export function repTrend(last, older) {
+  if (!last || !older || last === older) return 0
+  const change = (last - older) * 100 / older
+  return Math.sign(change) * (Math.abs(change) > 10 ? 3 : Math.abs(change) > 5 ? 2 : 1)
 }
 
 export const rollingStart = (today) => addDays(startOfDay(today), -6)

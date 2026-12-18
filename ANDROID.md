@@ -4,7 +4,7 @@ Use **Volte** for everyday workouts. **Volte Dev** is a second copy for trying c
 
 ## Daily use
 
-- Volte 2.2.0 opens on the dashboard for existing users. Resume an unfinished workout there or open Workout for the schedule. Dashboard history opens each saved summary and its read-only log.
+- Volte 2.2.1 opens on the dashboard for existing users. Resume an unfinished workout there or open Workout for the schedule. In a saved summary, tap an exercise for its guide and history or **View workout log** for the recorded rounds. Older sessions without superset details show separate exercises.
 - New users choose a weekly rhythm, adjust their days and tap **Start first workout**. Only the selected days get exercises. The guide opens the next training day, including today.
 - Add an exercise, choose **Create superset** from an exercise menu, pair two moves, then choose **Move out of superset**. Tap **Finish onboarding** to save the plan and open the dashboard. This does not count as a completed session.
 - Setup needs a connection to start and finish. Unfinished checklists reset at midnight UTC. Your selected days and exercises stay saved. Rated sets can be resumed from your account. Unrated entries stay on this phone.
