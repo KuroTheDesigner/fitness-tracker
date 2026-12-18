@@ -1,6 +1,12 @@
 ## Product Requirements Document (Audit-Based)
 
+Form Guide shows a highlighted close-up for each of the 13 mapped muscle groups with the name and Primary or Secondary label below. Other uses a dumbbell. History shows daily maximum weights and past sets. The same drawings appear in Add, Swap, superset selection, workout previews and saved muscle breakdowns.
+
+Isolated Edge checks with sample data covered all groups, the fallback, click and keyboard tab switching, the exercise picker and the shared breakdown. Checked the guide at 320, 360 and 400 px. The earlier tab-only build opened on the Tecno and showed Synced.
+
 ### Volte 2.2.1 · Workout replay and set entry · 18 December 2026
+
+Installed the signed release (build 14) over 2.2.0 on the Tecno KL5. The installed APK matched the release SHA-256. The app launched from a stopped state and showed Synced without a new sign-in. No workout was logged during the installation check.
 
 Tap a completed exercise to see its form guide and history. Closing the guide returns to the summary. Weighted history shows the all-time maximum above the daily bars. Unrated rows compare reps for that set across the last two times it was logged. One chevron means a change up to 5%, two up to 10% and three above 10%. Equal reps show none.
 

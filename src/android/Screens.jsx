@@ -1,3 +1,4 @@
+import Muscle from '@/android/Muscle'
 import Profile from './Profile'
 import DragHandle from './DragHandle'
 import { Security } from './SignIn'
@@ -11,6 +12,7 @@ import {
   Coffee,
   Dumbbell,
   GraduationCap,
+  History,
   Play,
   Trash2,
   X,
@@ -541,6 +543,11 @@ export function Sheet({ title, close, children }) {
 }
 
 export function Guide({ exercise: entry, library, history, close }) {
+  const [tab, setTab] = useState('form')
+  const tabs = [
+    { id: 'form', label: 'Form Guide', Icon: Play },
+    { id: 'history', label: 'History', Icon: History },
+  ]
   const exercise = guideDetails(entry, library)
   const video = formVideo(exercise.video)
   const peaks = useMemo(() => dailyMax(history, exercise.name), [history, exercise.name])
@@ -551,74 +558,118 @@ export function Guide({ exercise: entry, library, history, close }) {
   )
   return (
     <Sheet title={exercise.name} close={close}>
-      <small>
-        {exercise.muscle} · {exercise.focus || 'Custom exercise'}
-      </small>
-      {exercise.equipment && <p>Equipment · {exercise.equipment}</p>}
-      {video.embed && (
-        <iframe
-          className="w-full aspect-video rounded-xl"
-          title={exercise.name + ' form video'}
-          src={video.embed}
-          referrerPolicy="strict-origin-when-cross-origin"
-          allow="encrypted-media; picture-in-picture; fullscreen"
-          allowFullScreen
-        />
-      )}
-      {video.file && <video className="w-full rounded-xl" controls playsInline preload="metadata" src={video.href} />}
-      {exercise.guide && <p>{exercise.guide}</p>}
-      {!!exercise.secondary?.length && <p>Also works {exercise.secondary.join(', ')}</p>}
-      <div className="flex flex-wrap gap-x-5 gap-y-2 text-primary py-2">
-        {video.href && <a target="_blank" rel="noreferrer" href={video.href}>Open video externally ›</a>}
-        <a
-          target="_blank"
-          rel="noreferrer"
-          href={'https://www.youtube.com/results?search_query=' +
-            encodeURIComponent(exercise.name + ' proper form')}
-        >
-          {video.href ? 'Find another form video' : 'Find a form video on YouTube'} ›
-        </a>
+      <div className="exercise-guide-tabs" role="tablist" aria-label="Exercise details">
+        {tabs.map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            id={'exercise-tab-' + id}
+            type="button"
+            role="tab"
+            aria-controls={'exercise-panel-' + id}
+            aria-selected={tab === id}
+            tabIndex={tab === id ? 0 : -1}
+            onClick={() => setTab(id)}
+            onKeyDown={(event) => {
+              if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+              event.preventDefault()
+              const next = event.key === 'Home' ? 'form' : event.key === 'End' ? 'history' :
+                id === 'form' ? 'history' : 'form'
+              setTab(next)
+              document.getElementById('exercise-tab-' + next)?.focus()
+            }}
+          >
+            <Icon size={16} aria-hidden="true" /> {label}
+          </button>
+        ))}
       </div>
-      {max > 0 && (
-        <section className="panel">
-          <div className="row mb-3">
-            <small>All-time max weight</small>
-            <strong className="text-primary tabular">{max} kg</strong>
+      <div id="exercise-panel-form" role="tabpanel" aria-labelledby="exercise-tab-form" hidden={tab !== 'form'} className="space-y-5">
+        {tab === 'form' && (
+          <>
+            {video.embed && (
+              <iframe
+                className="w-full aspect-video rounded-xl"
+                title={exercise.name + ' form video'}
+                src={video.embed}
+                referrerPolicy="strict-origin-when-cross-origin"
+                allow="encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+              />
+            )}
+            {video.file && <video className="w-full rounded-xl" controls playsInline preload="metadata" src={video.href} />}
+            <div className="flex flex-wrap gap-x-5 gap-y-2 text-primary text-sm">
+              {video.href && <a target="_blank" rel="noreferrer" href={video.href}>Open video externally ›</a>}
+              <a
+                target="_blank"
+                rel="noreferrer"
+                href={'https://www.youtube.com/results?search_query=' +
+                  encodeURIComponent(exercise.name + ' proper form')}
+              >
+                {video.href ? 'Find another form video' : 'Find a form video on YouTube'} ›
+              </a>
+            </div>
+            <section className="space-y-2">
+              <h3>Muscle Groups</h3>
+              <ul className="exercise-guide-muscles">
+                {[...new Set([exercise.muscle, ...(exercise.secondary || [])])].map((muscle, i) => (
+                  <li key={muscle}>
+                    <Muscle name={muscle} size={84} />
+                    <b>{muscle}</b>
+                    <small>{i ? 'Secondary' : 'Primary'}</small>
+                  </li>
+                ))}
+              </ul>
+              {exercise.focus && <p>{exercise.focus}</p>}
+            </section>
+            <section className="space-y-2">
+              <h3>Exercise Instructions</h3>
+              {exercise.equipment && <p>Equipment · {exercise.equipment}</p>}
+              {exercise.guide ? <p>{exercise.guide}</p> : <p>No written instructions available.</p>}
+            </section>
+          </>
+        )}
+      </div>
+      <div id="exercise-panel-history" role="tabpanel" aria-labelledby="exercise-tab-history" hidden={tab !== 'history'} className="space-y-3">
+        {max > 0 && (
+          <section className="panel">
+            <div className="row mb-3">
+              <small>All-time max weight</small>
+              <strong className="text-primary tabular">{max} kg</strong>
+            </div>
+            <h3>Daily max · kg</h3>
+            <div className="flex overflow-x-auto gap-2 mt-3 tabular text-xs" dir="rtl">
+              {peaks.slice().reverse().map(({ day, weight }) => (
+                <div key={day} dir="ltr" className="shrink-0 min-w-12 flex flex-col items-center justify-end h-32">
+                  <b>{weight}</b>
+                  <div className="bg-primary rounded-t w-5 my-1" style={{ height: Math.max(2, 76 * weight / max) }} />
+                  <span>{format(day, 'd MMM')}</span>
+                  <span className="text-zinc-400">{format(day, 'yyyy')}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        <h3>Past sessions</h3>
+        {!past.length && <p>No previous sets.</p>}
+        {past.map((s) => (
+          <div className="panel" key={s.id}>
+            <b>
+              {s.name} · {format(s.completedAt, 'd MMM yyyy')}
+            </b>
+            {s.sets
+              .filter((row) => row.name === exercise.name)
+              .map((r, i) => (
+                <div className="row py-1 tabular" key={i}>
+                  <span>Set {r.number}</span>
+                  <span>
+                    {r.weight ? r.weight + ' kg × ' : ''}
+                    {r.reps} reps
+                  </span>
+                  <span className={'effort ' + r.effort}>{r.effort}</span>
+                </div>
+              ))}
           </div>
-          <h3>Daily max · kg</h3>
-          <div className="flex overflow-x-auto gap-2 mt-3 tabular text-xs" dir="rtl">
-            {peaks.slice().reverse().map(({ day, weight }) => (
-              <div key={day} dir="ltr" className="shrink-0 min-w-12 flex flex-col items-center justify-end h-32">
-                <b>{weight}</b>
-                <div className="bg-primary rounded-t w-5 my-1" style={{ height: Math.max(2, 76 * weight / max) }} />
-                <span>{format(day, 'd MMM')}</span>
-                <span className="text-zinc-400">{format(day, 'yyyy')}</span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-      <h3>Past sessions</h3>
-      {!past.length && <p>No previous sets.</p>}
-      {past.map((s) => (
-        <div className="panel" key={s.id}>
-          <b>
-            {s.name} · {format(s.completedAt, 'd MMM yyyy')}
-          </b>
-          {s.sets
-            .filter((row) => row.name === exercise.name)
-            .map((r, i) => (
-              <div className="row py-1 tabular" key={i}>
-                <span>Set {r.number}</span>
-                <span>
-                  {r.weight ? r.weight + ' kg × ' : ''}
-                  {r.reps} reps
-                </span>
-                <span className={'effort ' + r.effort}>{r.effort}</span>
-              </div>
-            ))}
-        </div>
-      ))}
+        ))}
+      </div>
     </Sheet>
   )
 }
@@ -644,6 +695,7 @@ function Muscles({ title, sets }) {
       {title && <small>{title}</small>}
       {totals.map(([name, g], i) => (
         <div key={name} className="row py-1">
+          <Muscle name={name} size={32} />
           <span className="w-24">{name}</span>
           <div className="track flex-1 !mt-0">
             <div style={{ '--progress': sum ? g.volume / sum : 0 }} />
