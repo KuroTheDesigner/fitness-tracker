@@ -1,9 +1,9 @@
-import { memo, useEffect, useMemo, useRef } from 'react'
-import { Check, ChevronsDown, ChevronsUp, Ellipsis, Plus, Timer, Trash2, Trophy } from 'lucide-react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { Check, ChevronDown, ChevronUp, Ellipsis, Plus, Timer, Trash2, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import DragHandle from './DragHandle'
-import { score, restCommand, minutes } from './model'
+import { score, restCommand, minutes, repTrend, slotLetter } from './model'
 
 function average(sets) {
   return sets.reduce((n, s) => n + score(s), 0) / (sets.length || 1)
@@ -128,17 +128,21 @@ const ExerciseHeading = memo(function ExerciseHeading({ e, i, letter, move, onMe
   )
 })
 
-function valid(s, body) {
-  return (
-    (body || (/^\d+(\.\d{1,2})?$/.test(s.weight) && +s.weight > 0 && +s.weight <= 9999)) &&
-    /^\d{1,4}$/.test(s.reps) &&
-    +s.reps > 0
-  )
+function rateHint(s, body) {
+  if (!body && !s.weight && !s.reps) return 'Enter kg and reps to rate this set.'
+  if (!body && (!/^\d+(\.\d{1,2})?$/.test(s.weight) || !(+s.weight > 0 && +s.weight <= 9999)))
+    return s.weight ? 'Enter 0.01–9999 kg with up to two decimal places.' : 'Enter kg to rate this set.'
+  if (!/^\d{1,4}$/.test(s.reps) || !+s.reps)
+    return s.reps ? 'Enter 1–9999 whole reps.' : body ? 'Bodyweight set. Enter reps only.' : 'Enter reps to rate this set.'
+  return ''
 }
 
 const SetRow = memo(function SetRow({ s, i, j, body, letter, last, older, best, editSet, onRate }) {
+  const [showHint, setShowHint] = useState(false)
   if (!s) return null
-  const trend = last && older && !s.effort ? last.reps - older.reps : 0
+  const hint = s.effort ? '' : rateHint(s, body)
+  const trend = s.effort ? 0 : repTrend(last?.reps, older?.reps)
+  const Chevron = trend > 0 ? ChevronUp : ChevronDown
   const input = (field, label) => (
     <input
       inputMode={field === 'weight' ? 'decimal' : 'numeric'}
@@ -165,21 +169,31 @@ const SetRow = memo(function SetRow({ s, i, j, body, letter, last, older, best, 
         )}
       </span>
       <span className="previous">
-        {last?.effort && <i className={'dot ' + last.effort} />}
-        {last ? (last.weight ? last.weight + '×' : '') + last.reps : '—'}
-        {trend > 0 ? (
-          <ChevronsUp size={13} color="#00ff66" />
-        ) : trend < 0 ? (
-          <ChevronsDown size={13} color="#ff6958" />
-        ) : null}
+        {!!last?.weight && <span>{last.weight}×</span>}
+        <span className="inline-flex items-center gap-0.5">
+          {last?.effort && <i className={'dot ' + last.effort} />}
+          {last?.reps ?? '—'}
+          {!!trend && (
+            <span role="img" aria-label={trend > 0 ? 'More reps' : 'Fewer reps'}>
+              {Array.from({ length: Math.abs(trend) }, (_, k) => (
+                <Chevron key={k} size={12} strokeWidth={3} color={trend > 0 ? '#00ff66' : '#ff6958'} />
+              ))}
+            </span>
+          )}
+        </span>
       </span>
       {body ? <span>—</span> : input('weight', 'Kilograms')}
       {input('reps', 'Reps')}
       <button
         className={'icon effort ' + (s.effort || '')}
         aria-label={s.effort ? 'Undo ' + s.effort : 'Rate set'}
-        disabled={!valid(s, body)}
-        onClick={() => (s.effort ? editSet(i, j, { effort: null }, restCommand(0)) : onRate(i, j))}
+        aria-disabled={!!hint}
+        aria-description={hint || undefined}
+        onClick={() => {
+          if (hint) setShowHint(true)
+          else if (s.effort) editSet(i, j, { effort: null }, restCommand(0))
+          else onRate(i, j)
+        }}
       >
         {s.effort ? (
           <span className="text-xs">{s.effort}</span>
@@ -189,6 +203,9 @@ const SetRow = memo(function SetRow({ s, i, j, body, letter, last, older, best, 
           </span>
         )}
       </button>
+      {hint && (showHint || s.weight || s.reps) && (
+        <span role="status" className="col-span-full text-xs text-zinc-300 pb-1">{hint}</span>
+      )}
     </div>
   )
 })
@@ -257,10 +274,7 @@ export default function ExerciseCards({
       group.push({
         e,
         i,
-        letter: e.group
-          ? (group.length >= 26 ? String.fromCharCode(64 + Math.floor(group.length / 26)) : '') +
-            String.fromCharCode(65 + (group.length % 26))
-          : '',
+        letter: e.group ? slotLetter(group.length) : '',
         bySet: hist?.bySet,
         bestIdx,
         pr:
@@ -356,7 +370,7 @@ export default function ExerciseCards({
                   ))}
                 </select>
               </label>
-              <div className="row mt-3">
+              <div className="row flex-wrap mt-3">
                 <Button
                   size="sm"
                   variant="secondary"

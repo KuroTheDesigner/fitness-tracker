@@ -645,7 +645,7 @@ function Tracker() {
         </div>
       ) : view ? (
         <div key={'detail-' + view.id} className="view-stage view-push">
-          <Details dialog={dialog} setDialog={setDialog} session={view} close={() => setDetail(null)} />
+          <Details {...props} session={view} close={() => setDetail(null)} />
         </div>
       ) : (
         <>

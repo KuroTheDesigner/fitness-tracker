@@ -7,6 +7,8 @@ import {
   formVideo,
   needsBackup,
   recentRecords,
+  replayGroups,
+  repTrend,
   reconcileDraft,
   recoverDraft,
   restCommand,
@@ -26,6 +28,34 @@ import {
 const plans = schedule(firstWeek(['MON', 'WED', 'FRI']))
 const on = (day) => ({ completedAt: new Date(2026, 11, day, 18).getTime() })
 const wednesday = new Date(2026, 11, 16, 9)
+
+test('replay keeps round order, gaps and original letters before and after upload', () => {
+  const items = ['Press', 'Row', 'Fly', 'Curl'].map((name, i) => ({
+    name, group: i < 3 ? 'pair' : undefined,
+    sets: [[1, 3], [], [1, 2], [1]][i].map((number) => ({ number, reps: 9, weight: 10 })),
+  }))
+  const [local] = historyWithPending({ library: [], history: [] }, [{ items, clientId: 'one' }])
+  const labels = (sets) => replayGroups(sets).map((group) =>
+    group.sets.map((s) => s.name + ' ' + s.number + s.letter))
+  expect(labels(local.sets)).toEqual([['Press 1A', 'Fly 1C', 'Fly 2C', 'Press 3A'], ['Curl 1']])
+  const snapshot = {
+    library: items.map(({ name }) => ({ id: name, name })),
+    history: [{ id: 'one', sets: local.sets.map(({ name, number, block, slot, reps, weight }) =>
+      ({ exerciseId: name, number, block, slot, reps, weight })).reverse() }],
+  }
+  const synced = historyWithPending(snapshot, [{ items, clientId: 'one' }])
+  expect(synced).toHaveLength(1)
+  expect(synced[0].pending).toBeFalsy()
+  expect(labels(synced[0].sets)).toEqual(labels(local.sets))
+  expect(labels([{ name: 'Row', number: 2 }, { name: 'Fly', number: 1 }]))
+    .toEqual([['Row 2'], ['Fly 1']])
+})
+
+test('rep changes grade at 5 and 10 percent in either direction', () => {
+  expect([17, 18, 19, 20, 21, 22, 23].map((n) => repTrend(n, 20))).toEqual([-3, -2, -1, 0, 1, 2, 3])
+  expect(repTrend(10)).toBe(0)
+  expect(dailyMax([{ ...on(16), sets: [{ name: 'Dip', weight: 0 }] }], 'Dip')).toEqual([])
+})
 
 test('no training or exercises are assigned before the user confirms days', () => {
   const blank = schedule({ plans: {}, active: {} })

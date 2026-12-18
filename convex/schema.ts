@@ -108,6 +108,8 @@ export default defineSchema({
     userId: v.id('users'),
     workoutHistoryId: v.id('workoutHistory'),
     exerciseId: v.id('exercises'),
+    block: v.optional(v.number()),
+    slot: v.optional(v.number()),
     setNumber: v.number(),
     weight: v.number(),
     reps: v.number(),

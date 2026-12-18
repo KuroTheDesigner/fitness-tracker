@@ -1,5 +1,13 @@
 ## Product Requirements Document (Audit-Based)
 
+### Volte 2.2.1 · Workout replay and set entry · 18 December 2026
+
+Tap a completed exercise to see its form guide and history. Closing the guide returns to the summary. Weighted history shows the all-time maximum above the daily bars. Unrated rows compare reps for that set across the last two times it was logged. One chevron means a change up to 5%, two up to 10% and three above 10%. Equal reps show none.
+
+New workout logs keep the original superset letters and round order through upload, including skipped sets. Earlier logs without grouping stay separate. The check explains missing kg or reps. Bodyweight needs reps only. Every saved set still needs an effort rating. Nutrition retains the food log and adds the original tip. Account opens Lessons without adding a sixth tab.
+
+Verified in isolated mobile browser sessions with sample data, including a 320 px screen, 9998.75 kg, 9999 reps, offline Finish and read-only replay. Automated tests cover stored positions, gaps, legacy logs and trend thresholds.
+
 ### Volte 2.2.0 · Android migration follow-up · 17 December 2026
 
 This supersedes the seven differences in the migration review below. The last successful username returns on sign-in. Volte leaves the password blank. Active rest can pause, resume, reset to the original duration while paused, or end. Custom exercises accept equipment details independently of the bodyweight setting. Creating one adds it to the account library even if it leaves the workout.

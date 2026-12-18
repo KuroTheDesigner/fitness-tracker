@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Coffee,
   Dumbbell,
+  GraduationCap,
   Play,
   Trash2,
   X,
@@ -28,7 +29,8 @@ import {
 } from '@/components/motifs/VigorMotifs'
 import { breakdown } from '@/utils/volumeMath'
 import { cn } from '@/lib/utils'
-import { guideDetails, dailyMax, formVideo, recentRecords, score, dateOf, dayIndex, minutes, monday, streak, todaySession, volume } from './model'
+import { guideDetails, dailyMax, formVideo, recentRecords, replayGroups, score, dateOf, dayIndex, minutes, monday, streak, todaySession, volume } from './model'
+import { positions } from '../../convex/layout'
 
 const Trends = lazy(() => import('./Trends'))
 const VolumeTracker = lazy(() => import('@/components/progress/VolumeTracker'))
@@ -542,7 +544,7 @@ export function Guide({ exercise: entry, library, history, close }) {
   const exercise = guideDetails(entry, library)
   const video = formVideo(exercise.video)
   const peaks = useMemo(() => dailyMax(history, exercise.name), [history, exercise.name])
-  const max = Math.max(...peaks.map((p) => p.weight))
+  const max = Math.max(0, ...peaks.map((p) => p.weight))
   const past = useMemo(
     () => history.filter((s) => s.sets.some((row) => row.name === exercise.name)),
     [history, exercise.name],
@@ -577,8 +579,12 @@ export function Guide({ exercise: entry, library, history, close }) {
           {video.href ? 'Find another form video' : 'Find a form video on YouTube'} ›
         </a>
       </div>
-      {peaks.length > 0 && (
+      {max > 0 && (
         <section className="panel">
+          <div className="row mb-3">
+            <small>All-time max weight</small>
+            <strong className="text-primary tabular">{max} kg</strong>
+          </div>
           <h3>Daily max · kg</h3>
           <div className="flex overflow-x-auto gap-2 mt-3 tabular text-xs" dir="rtl">
             {peaks.slice().reverse().map(({ day, weight }) => (
@@ -849,19 +855,12 @@ export function Overview({ history, today, setDetail, setTab, plans, personal, s
 }
 
 function Replay({ plan, session, close }) {
-  const entries = useMemo(
-    () =>
-      plan
-        ? plan.items.map((e) => ({
-            ...e,
-            sets: Array.from({ length: e.count }, (_, j) => ({ number: j + 1 })),
-          }))
-        : [...new Set(session.sets.map((s) => s.name))].map((name) => ({
-            name,
-            sets: session.sets.filter((s) => s.name === name),
-          })),
-    [plan, session],
-  )
+  const entries = useMemo(() => {
+    if (!plan) return replayGroups(session.sets)
+    const layout = positions(plan.items)
+    return replayGroups(plan.items.flatMap(({ name, count }, i) =>
+      Array.from({ length: count }, (_, j) => ({ name, number: j + 1, ...layout[i] }))))
+  }, [plan, session])
   return (
     <Sheet title={plan ? 'Workout preview' : 'Workout log'} close={close}>
       <p>
@@ -869,16 +868,25 @@ function Replay({ plan, session, close }) {
       </p>
       {entries.map((e, i) => (
         <div key={i} className="panel">
-          <b>{e.name}</b>
-          <div className="grid grid-cols-4 mt-3 text-center text-xs text-zinc-400">
+          {e.names.has('') ? <b>{e.names.get('')}</b> : (
+            <>
+              <small>Superset</small>
+              {[...e.names].map(([letter, name]) => (
+                <div key={letter} className="mt-1">
+                  <b className="text-primary">{letter} · </b><b>{name}</b>
+                </div>
+              ))}
+            </>
+          )}
+          <div className="grid grid-cols-[1fr_1.3fr_1fr_1fr] mt-3 text-center text-xs text-zinc-400">
             <span>Set</span>
             <span>Kg</span>
             <span>Reps</span>
             <span>Effort</span>
           </div>
           {e.sets.map((s, j) => (
-            <div key={j} className="grid grid-cols-4 py-2 text-center border-b tabular">
-              <span>{s.number}</span>
+            <div key={j} className="grid grid-cols-[1fr_1.3fr_1fr_1fr] py-2 text-center text-sm border-b tabular">
+              <span>{s.number}{s.letter}</span>
               <span>{s.weight || '–'}</span>
               <span>{s.reps || '–'}</span>
               <span className={'effort ' + s.effort}>{s.effort || '–'}</span>
@@ -890,7 +898,7 @@ function Replay({ plan, session, close }) {
   )
 }
 
-export function Details({ session, close, dialog, setDialog }) {
+export function Details({ session, close, dialog, setDialog, library, history }) {
   const grouped = useMemo(
     () =>
       [...new Set(session.sets.map((s) => s.name))].map((name) => ({
@@ -929,26 +937,40 @@ export function Details({ session, close, dialog, setDialog }) {
             View workout log
           </Button>
           {dialog?.replay && <Replay session={session} close={() => setDialog(null)} />}
+          {dialog?.guide && (
+            <Guide exercise={dialog.guide} library={library} history={history} close={() => setDialog(null)} />
+          )}
           <h2>Muscles worked</h2>
           <Muscles sets={session.sets} />
         </>
       )}
       {!session.sets.length && <p>This older workout has no linked set details.</p>}
-      {grouped.map(({ name, sets }) => (
-        <div className="panel mb-3" key={name}>
-          <b>{name || 'Previous exercise'}</b>
-          {sets.map((s, i) => (
-            <div key={i} className="row mt-2 tabular">
-              <p>Set {s.number}</p>
-              <span>
-                {s.weight ? s.weight + ' kg × ' : ''}
-                {s.reps} reps
+      {grouped.map(({ name, sets }, index) => (
+        <button
+          className="panel panel-tap mb-3 w-full text-left"
+          key={name}
+          onClick={() => setDialog({ guide: sets[0] })}
+          aria-label={'Form guide and history for ' + name}
+          aria-describedby={'summary-sets-' + index}
+        >
+          <span className="row">
+            <b>{name || 'Previous exercise'}</b>
+            <ChevronRight className="chev" size={18} />
+          </span>
+          <span id={'summary-sets-' + index}>
+            {sets.map((s, i) => (
+              <span key={i} className="row mt-2 tabular text-sm">
+                <span>Set {s.number}</span>
+                <span>
+                  {s.weight ? s.weight + ' kg × ' : ''}
+                  {s.reps} reps
+                </span>
+                {s.pr && <Trophy size={16} color="gold" />}
+                <small className={s.effort}>{s.effort}</small>
               </span>
-              {s.pr && <Trophy size={16} color="gold" />}
-              <small className={s.effort}>{s.effort}</small>
-            </div>
-          ))}
-        </div>
+            ))}
+          </span>
+        </button>
       ))}
     </>
   )
@@ -1076,6 +1098,9 @@ export function Nutrition({ personal, save, today }) {
           </div>
         </div>
       </div>
+      <p className="mb-4 text-center text-sm leading-relaxed">
+        A Good rule of thumb is swap the portion size of your protein and carbs, then double your veggies and fruit.
+      </p>
       <form
         className="space-y-3"
         onSubmit={(e) => {
@@ -1174,6 +1199,20 @@ export function Account({ name, username, google, personal, save, logout, dialog
           ))}
         </select>
       </label>
+      <button className="panel row w-full my-4 panel-tap" onClick={() => setDialog({ lessons: true })}>
+        <GraduationCap className="text-primary" />
+        <b className="flex-1 text-left">Lessons</b>
+        <ChevronRight className="chev" size={18} />
+      </button>
+      {dialog?.lessons && (
+        <Sheet title="Lessons" close={() => setDialog(null)}>
+          <div className="hero text-center space-y-3">
+            <GraduationCap className="mx-auto text-primary" size={48} />
+            <h1>Coming soon</h1>
+            <p>Find your stance, steady your breathing and make each rep count. Short lessons for your next workout.</p>
+          </div>
+        </Sheet>
+      )}
       <Security
         {...{ name: personal.nickname || name, username, google, logout, dialog, setDialog }}
         refresh={() => check()}

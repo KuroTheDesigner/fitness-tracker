@@ -1,6 +1,7 @@
 import { mutation, query } from './_generated/server'
 import { v } from 'convex/values'
 import { canReplace } from './revisions'
+import { positions } from './layout'
 import { account } from './users'
 import type { Infer } from 'convex/values'
 import type { MutationCtx } from './_generated/server'
@@ -67,6 +68,8 @@ export const snapshot = query({
         completedSets: s.completedSets,
         sets: (bySession.get(s._id) ?? []).map((row) => ({
           exerciseId: row.exerciseId,
+          block: row.block,
+          slot: row.slot,
           weight: row.weight,
           reps: row.reps,
           effort: row.effortLevel,
@@ -291,7 +294,8 @@ export const upload = mutation({
     const library = (await ctx.db.query('exercises').collect()).filter(
       (e) => !e.isCustom || e.userId === userId,
     )
-    for (const entry of items) {
+    const layout = positions(items)
+    for (const [index, entry] of items.entries()) {
       validateItem(entry)
       const exerciseId = await ensureExercise(ctx, userId, entry, library)
       for (const set of entry.sets) {
@@ -299,6 +303,7 @@ export const upload = mutation({
           userId,
           workoutHistoryId,
           exerciseId,
+          ...layout[index],
           setNumber: set.number,
           reps: set.reps,
           weight: set.weight,
