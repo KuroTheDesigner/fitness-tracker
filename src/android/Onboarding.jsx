@@ -3,6 +3,9 @@ import { ArrowLeft, ArrowRight, Check, CircleCheck, Circle } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import { AuthShell } from '@/android/SignIn'
+import EffortRating from '@/components/workout/EffortRating'
+import { Library } from '@/android/Training'
+import Muscle from '@/android/Muscle'
 import { days } from '@/android/model'
 
 const presets = [
@@ -17,7 +20,48 @@ const headings = [
   ['Training', 'days.'],
 ]
 
-export default function Onboarding({ start, busy, error, logout }) {
+function SampleSet() {
+  const [rating, setRating] = useState(false)
+  const [effort, setEffort] = useState('')
+  return (
+    <div className="mt-4">
+      <small>Practice set · Nothing saved</small>
+      <div className="row my-2">
+        <Muscle name="Quads" />
+        <div className="flex-1">
+          <b>Goblet squat</b>
+          <p>10 kg × 8 reps</p>
+        </div>
+        <button
+          className={'icon effort ' + effort}
+          aria-label={effort ? 'Undo sample rating' : 'Rate sample set'}
+          onClick={() => (effort ? setEffort('') : setRating(true))}
+        >
+          {effort || <Check className="rounded-full border border-primary text-primary p-1" />}
+        </button>
+      </div>
+      <p aria-live="polite">
+        {effort
+          ? 'Tap the rating to reopen the set.'
+          : 'After entering weight and reps, tap the check to rate your effort.'}
+      </p>
+      {rating && (
+        <EffortRating
+          exerciseName="Practice · Goblet squat"
+          onSkip={() => setRating(false)}
+          onSelect={(value) => {
+            setEffort(value)
+            setRating(false)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+export default function Onboarding({ library, start, busy, error, logout }) {
+  const [picking, setPicking] = useState(false)
+  const [exercise, setExercise] = useState()
   const [step, setStep] = useState(0)
   const [chosen, setChosen] = useState(presets[1][1])
   const [title, accent] = headings[step]
@@ -50,10 +94,9 @@ export default function Onboarding({ start, busy, error, logout }) {
           <>
             <h2>Build your first workout</h2>
             <p className="mt-2 text-base">
-              Choose when you want to train. Then try adding an exercise and pairing two moves into a
-              superset.
+              Choose your days and first exercise. Then try pairing two moves into a superset.
             </p>
-            <p className="mt-4">You can change your schedule anytime in Workout.</p>
+            <SampleSet />
           </>
         ) : step === 1 ? (
           <>
@@ -109,6 +152,24 @@ export default function Onboarding({ start, busy, error, logout }) {
                 )
               })}
             </div>
+            {exercise && (
+              <button className="row w-full py-3 text-left" disabled={busy} onClick={() => setPicking(true)}>
+                <Muscle name={exercise.muscle} />
+                <b className="flex-1">{exercise.name}</b>
+                <ArrowRight className="text-primary" size={20} />
+              </button>
+            )}
+            {picking && (
+              <Library
+                library={library}
+                first
+                close={() => setPicking(false)}
+                add={(move) => {
+                  setExercise(move)
+                  setPicking(false)
+                }}
+              />
+            )}
           </>
         )}
       </div>
@@ -132,9 +193,17 @@ export default function Onboarding({ start, busy, error, logout }) {
         <button
           className="auth-cta-primary !mt-0 flex items-center justify-center gap-2"
           disabled={busy || (step === 2 && !chosen.length)}
-          onClick={() => (step === 2 ? start(chosen) : change(step + 1))}
+          onClick={() =>
+            step < 2 ? change(step + 1) : exercise ? start(chosen, exercise) : setPicking(true)
+          }
         >
-          {step < 2 ? 'Continue' : busy ? 'Saving week…' : 'Start first workout'}
+          {step < 2
+            ? 'Continue'
+            : !exercise
+              ? 'Choose exercise'
+              : busy
+                ? 'Saving week…'
+                : 'Start first workout'}
           <ArrowRight size={18} />
         </button>
       </div>

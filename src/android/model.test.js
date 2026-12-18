@@ -1,3 +1,7 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import Movement from './Movement'
+import { exercises } from './exercises'
 import { expect, test } from 'vitest'
 import { muscleCredits } from '@/utils/volumeMath'
 import {
@@ -25,7 +29,7 @@ import {
   streak,
 } from './model'
 
-const plans = schedule(firstWeek(['MON', 'WED', 'FRI']))
+const plans = schedule(firstWeek(['MON', 'WED', 'FRI'], new Date(2026, 11, 14), { name: 'Bench press' }))
 const on = (day) => ({ completedAt: new Date(2026, 11, day, 18).getTime() })
 const wednesday = new Date(2026, 11, 16, 9)
 
@@ -74,18 +78,14 @@ test('the balanced preset only schedules three days when selected', () => {
   expect(new Set(plans.map((p) => p.name)).size).toBe(7)
 })
 
-test('custom days use the original rotation, sets, targets, rest and next available day', () => {
-  const week = firstWeek(['TUE', 'SUN', 'SUN'], wednesday)
+test('only the next selected day receives the exercise picked by the user', () => {
+  const week = firstWeek(['TUE', 'SUN', 'SUN'], wednesday, { name: 'Crunch' })
   expect(week.day).toBe('SUN')
   expect(firstWeek(['TUE'], wednesday).day).toBe('TUE')
   expect(firstWeek(['WED', 'FRI'], wednesday).day).toBe('WED')
-  expect(week.plans.MON).toEqual([])
-  expect(week.plans.SUN).toMatchObject([
-    { name: 'Neutral Grip Dumbbell Press', count: 3, target: '8-12', rest: 90 },
-    { name: '3 Point Dumbbell Row', count: 3, target: '8-12', rest: 90 },
-    { name: 'Dumbbell Romanian Deadlift', count: 2, target: '10-15', rest: 75 },
-  ])
-  expect(week.plans.TUE[0].name).toBe('3 Point Dumbbell Row')
+  expect(week.plans.SUN).toEqual([{ name: 'Crunch', count: 3 }])
+  expect(Object.values(week.plans).flat()).toHaveLength(1)
+  expect(Object.values(firstWeek(['MON']).plans).flat()).toEqual([])
   const draft = startSession(schedule(week)[6])
   draft.items[0].sets.push({ reps: 12 })
   const saved = planFromDraft(week.plans, draft)
@@ -221,4 +221,12 @@ test('finishing an old local draft before reconnecting still keeps the routine',
   expect(session.version).toBeTruthy()
   const week = firstWeek(['MON'])
   expect(schedule({ ...week, pending: [session] })[0].items).toMatchObject([{ count: 1 }])
+})
+
+test('each built-in exercise has two illustrated positions and unknown names have none', () => {
+  const render = (name) => renderToStaticMarkup(createElement(Movement, { name }))
+  for (const { name } of exercises) {
+    expect(render(name).match(/<svg viewBox=/g), name).toHaveLength(2)
+  }
+  expect(render('Custom exercise')).toBe('')
 })

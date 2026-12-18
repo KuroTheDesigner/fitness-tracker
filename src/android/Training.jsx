@@ -1,7 +1,22 @@
+import Movement, { hasMovement } from '@/android/Movement'
 import Muscle from '@/android/Muscle'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import ExerciseCards from './ExerciseCards'
-import { ArrowLeft, ArrowUp, Check, Circle, CircleCheck, Pause, Play, Plus, RotateCcw, SkipForward } from 'lucide-react'
+import {
+  Ellipsis,
+  Eye,
+  ArrowRight,
+  ArrowLeft,
+  ArrowUp,
+  Check,
+  Circle,
+  CircleCheck,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  SkipForward,
+} from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import ConfirmDialog from '@/components/ui/ConfirmDialog'
 import EffortRating from '@/components/workout/EffortRating'
@@ -54,7 +69,8 @@ function Clock({ draft, patch, onRestChange, guide }) {
   )
 }
 
-function Library({ library, used = [], add, close, swap, pair, confirm }) {
+export function Library({ first, library, used = [], add, close, swap, pair, confirm }) {
+  const [preview, setPreview] = useState(null)
   const [term, setTerm] = useState('')
   const [body, setBody] = useState(false)
   const [muscle, setMuscle] = useState('Chest')
@@ -104,6 +120,7 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
         )}
       </div>
       {!pair &&
+        !first &&
         query &&
         !muscles.some((m) => m.toLowerCase() === query) &&
         !library.some((e) => e.name.toLowerCase() === query) && (
@@ -162,14 +179,17 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
               className="w-full"
               disabled={badVideo}
               onClick={() =>
-                add({
-                  name: term.trim(),
-                  muscle,
-                  body,
-                  secondary: secondary.filter((m) => m !== muscle),
-                  equipment: equipment.trim() || undefined,
-                  video: video || undefined,
-                }, true)
+                add(
+                  {
+                    name: term.trim(),
+                    muscle,
+                    body,
+                    secondary: secondary.filter((m) => m !== muscle),
+                    equipment: equipment.trim() || undefined,
+                    video: video || undefined,
+                  },
+                  true,
+                )
               }
             >
               Create exercise
@@ -185,32 +205,51 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
             <div key={title}>
               {title && <small>{title}</small>}
               {choices.map((e) => (
-                <button
-                  key={e.index ?? e.name}
-                  className="row w-full border-b py-3 text-left"
-                  onClick={() =>
-                    pair
-                      ? setSelected(
-                          selected.includes(e.index)
-                            ? selected.filter((x) => x !== e.index)
-                            : [...selected, e.index],
-                        )
-                      : add(e)
-                  }
-                >
-                  <Muscle name={e.muscle} />
-                  <div className="flex-1">
-                    <b>{e.name}</b>
-                    <p>
-                      {e.muscle} · {e.equipment || (e.body ? 'Bodyweight' : 'Weighted')}
-                    </p>
+                <div key={e.index ?? e.name} className="border-b">
+                  <div className="row">
+                    <button
+                      className="row flex-1 min-w-0 py-3 text-left"
+                      onClick={() =>
+                        pair
+                          ? setSelected(
+                              selected.includes(e.index)
+                                ? selected.filter((x) => x !== e.index)
+                                : [...selected, e.index],
+                            )
+                          : add(e)
+                      }
+                    >
+                      <Muscle name={e.muscle} />
+                      <div className="flex-1">
+                        <b>{e.name}</b>
+                        <p>
+                          {e.muscle} · {e.equipment || (e.body ? 'Bodyweight' : 'Weighted')}
+                        </p>
+                      </div>
+                      {pair && selected.includes(e.index) ? (
+                        <Check className="text-primary badge-pop" />
+                      ) : (
+                        <Plus size={18} />
+                      )}
+                    </button>
+                    {!pair && hasMovement(e.name) && (
+                      <button
+                        className="icon text-primary"
+                        aria-label={'Preview ' + e.name}
+                        aria-expanded={preview === e.name}
+                        onClick={() => setPreview(preview === e.name ? null : e.name)}
+                      >
+                        <Eye size={20} />
+                      </button>
+                    )}
                   </div>
-                  {pair && selected.includes(e.index) ? (
-                    <Check className="text-primary badge-pop" />
-                  ) : (
-                    <Plus size={18} />
+                  {preview === e.name && (
+                    <div className="pb-3">
+                      <Movement name={e.name} />
+                      <p>{e.guide}</p>
+                    </div>
                   )}
-                </button>
+                </div>
               ))}
             </div>
           ),
@@ -237,7 +276,7 @@ const joinGroup = (list, base, others) => {
 }
 
 const tasks = [
-  ['add', 'Add an exercise', 'Tap Add exercise, then pick a move.'],
+  ['add', 'Add an exercise'],
   [
     'pair',
     'Create a superset',
@@ -246,8 +285,14 @@ const tasks = [
   ['split', 'Separate the exercises', 'Open a paired exercise’s menu and tap Move out of superset.'],
 ]
 
-function FirstWorkout({ guide, complete, busy, add, full, logout }) {
+function FirstWorkout({ library, items, guide, complete, busy, add, full, logout }) {
   const next = tasks.find(([key]) => !guide.steps.includes(key))
+  const adding = next && !full && (next[0] === 'add' || items.length < 2)
+  const suggestion =
+    adding && library.find((e) => !items.some((item) => item.name.toLowerCase() === e.name.toLowerCase()))
+  const paired = items.find((e) => e.group)
+  const splitting = next?.[0] === 'split' && paired
+  const example = splitting ? paired : items.find((e) => !e.group) || items[0]
   return (
     <section className="panel mb-4">
       <div className="row">
@@ -266,13 +311,46 @@ function FirstWorkout({ guide, complete, busy, add, full, logout }) {
               )}
               <div className="flex-1">
                 <b className={done ? 'text-primary' : ''}>{label}</b>
-                {key === next?.[0] && <p className="mt-1">{hint}</p>}
+                {key === next?.[0] && (
+                  <p className="mt-1">
+                    {adding ? 'Tap Add exercise. Preview a move with the eye or add it with +.' : hint}
+                  </p>
+                )}
               </div>
             </li>
           )
         })}
       </ul>
-      {next?.[0] === 'add' && !full ? (
+      {next && (
+        <div className="rounded-xl bg-black/40 p-3 mb-3 text-sm" aria-live="polite">
+          <small>Example</small>
+          {adding ? (
+            <div className="row mt-1">
+              <Muscle name={suggestion?.muscle} size={32} />
+              <b className="flex-1">{suggestion?.name || 'New exercise'}</b>
+              <Plus className="text-primary" size={18} />
+              {suggestion && hasMovement(suggestion.name) && <Eye size={18} />}
+            </div>
+          ) : (
+            <>
+              <div className="row mt-1">
+                <b className="flex-1">{example.name}</b>
+                <Ellipsis className="text-primary" />
+              </div>
+              <div className="flex items-center gap-2 flex-wrap mt-2 text-primary">
+                <ArrowRight size={16} />
+                {splitting ? 'Move out of superset' : 'Create superset'}
+                {!splitting && (
+                  <>
+                    <Check size={16} /> Pair (1)
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+      {adding ? (
         <Button className="w-full" onClick={add}>
           <Plus />
           Add exercise
@@ -470,6 +548,8 @@ export default function Training({
       </div>
       {guide && (
         <FirstWorkout
+          library={library}
+          items={items}
           guide={guide}
           complete={completeGuide}
           busy={submitting}
@@ -583,7 +663,9 @@ export default function Training({
           confirm={(others) => join(index, others)}
         />
       )}
-      {dialog?.type === 'info' && <Guide library={library} exercise={selected} history={history} close={dismiss} />}
+      {dialog?.type === 'info' && (
+        <Guide library={library} exercise={selected} history={history} close={dismiss} />
+      )}
       {dialog?.type === 'library' && (
         <Library
           library={library}
