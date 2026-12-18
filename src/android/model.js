@@ -41,15 +41,7 @@ export const muscles = [
   'Other',
 ]
 
-// web-final's rotation starts on Sunday. Volte keeps its Monday-first display and A–G labels.
-const rotation = [
-  ['Neutral Grip Dumbbell Press', 'W3M3pIsN_8k'],
-  ['3 Point Dumbbell Row', '6KOclUM8D3A'],
-  ['Dumbbell Romanian Deadlift', 'JCX81Pbcid8'],
-  ['Dumbbell Lateral Raises', 'PzsziW-H-6Y'],
-]
-
-export function firstWeek(chosen, today = new Date()) {
+export function firstWeek(chosen, today = new Date(), exercise) {
   const selected = ['SUN', ...days.slice(0, 6)].filter((d) => chosen.includes(d))
   if (!selected.length) throw new Error('Choose at least one day.')
   const order = [...days.filter((d) => selected.includes(d)), ...days.filter((d) => !selected.includes(d))]
@@ -58,27 +50,9 @@ export function firstWeek(chosen, today = new Date()) {
     name: 'Workout ' + 'ABCDEFG'[order.indexOf(day)],
     active: selected.includes(day),
   }))
-  const plans = Object.fromEntries(
-    days.map((day) => {
-      const i = selected.indexOf(day)
-      return [
-        day,
-        i < 0
-          ? []
-          : [0, 1, 2].map((j) => {
-              const [name, video] = rotation[(i + j) % rotation.length]
-              return describe({
-                name,
-                video: 'https://www.youtube.com/watch?v=' + video,
-                count: j === 2 ? 2 : 3,
-                target: j === 2 ? '10-15' : '8-12',
-                rest: j === 2 ? 75 : 90,
-              })
-            }),
-      ]
-    }),
-  )
+  const plans = Object.fromEntries(days.map((day) => [day, []]))
   const day = [...days.slice(dayIndex(today)), ...days].find((d) => selected.includes(d))
+  if (exercise) plans[day] = [{ ...exercise, count: 3 }]
   return { week, plans, active: {}, day }
 }
 

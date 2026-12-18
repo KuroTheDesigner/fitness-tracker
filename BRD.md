@@ -143,7 +143,7 @@ Fitness Tracker V1 — UX/Product Expansion Plan (sample-screen aligned)
 - First-time account users must complete onboarding before normal app navigation.
 - Onboarding is a multi-screen interactive slideshow/questionnaire.
 - Onboarding must capture preferred workout days of the week.
-- App must generate an initial workout schedule based on selected days.
+- Volte schedules only selected days. The user picks the first exercise for the next training day. Volte must leave all other routines empty.
 - After onboarding, user is routed directly to the main workout logging screen for their first upcoming workout.
 - First workout experience must guide user through:
   - adding a new exercise,
@@ -261,3 +261,9 @@ The product is now one Android app for one owner. The website, its sign-up and i
 | Fingerprint lock | Built. The owner still has to complete one unlock. |
 
 [PRD.md](PRD.md) lists the test results and known limits.
+
+## Exercise guidance for Android 2.2.2
+
+A user can compare movement positions before adding a library exercise and identify the primary and supporting muscles. A new user can practice rating a sample set without logging it, then build a first workout with visual examples.
+
+Verified in isolated mobile browsers at 320 × 640 and 390 × 844 with sample data. The walkthrough covered practice rating, exercise previews, selection, pairing, separation and Form Guide tabs. No live account was used.

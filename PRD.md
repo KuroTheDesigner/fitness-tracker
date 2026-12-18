@@ -148,7 +148,7 @@ Device evidence is local under `audit_artifacts/android-20261215/`. See `offline
 | New-user workout bootstrap | Ensure newly authenticated users always get an initial program/schedule so workout tab does not remain in unresolved loading state. | Complete (untested) |
 | New-user onboarding flow | First-time users must complete onboarding slideshow/questionnaire before normal app usage. | Complete (tested) |
 | Onboarding workout-day selection | Onboarding must collect preferred workout days of week and persist the selection. | Complete (untested) |
-| First workout auto-creation flow | After onboarding, route user directly into their first upcoming workout logging session to build initial workout content. | Complete (tested) |
+| First workout selection | After onboarding, route user directly into their first upcoming workout logging session to build initial workout content. | Complete (tested) |
 | First-workout guided creation | In first workout flow, guide user through adding an exercise, creating a superset, and separating a superset. | Complete (tested) |
 | First-workout guide persistence | Guide checklist progress is stored server-side and resets daily until onboarding is completed. | Complete (tested) |
 | Add-set persistence to workout template | `ADD SET` increases target sets and persists for future sessions from template data source. | Complete (tested) |
@@ -338,7 +338,7 @@ Verified all five selections, fixed labels, unchanged bar height and reduced mot
 
 New password and Google accounts start with a welcome screen, a choice of two, three or four training days and an editable week. The three-day option is initially highlighted as on the original website. No schedule is saved until the user confirms at least one day.
 
-Only chosen days get the original three-exercise rotation, with 3/3/2 sets, 8–12/8–12/10–15 reps and 90/90/75 seconds of rest. Volte keeps A–G names and opens the next chosen day using the phone's local date. The real editor teaches adding an exercise, creating a superset and separating it. Finish saves the routine and opens the dashboard without creating a session. Weights, reps and ratings stay in the local draft if entered.
+In 2.2.2 the user picks one exercise for the next selected day. Other days start empty. This replaces the original three-exercise rotation. Volte keeps A–G names and opens the next chosen day using the phone's local date. The real editor teaches adding an exercise, creating a superset and separating it. Finish saves the routine and opens the dashboard without creating a session. Weights, reps and ratings stay in the local draft if entered.
 
 Convex marks new accounts at creation. Older accounts and completed accounts have no pending marker. A website or older app saving the first week also ends the initial prompt. Guide progress and plan edits sync together. Only unfinished checklists reset at midnight UTC. The separate website still tracks its own guide in browser storage and does not display Android checklist progress.
 
@@ -490,3 +490,9 @@ The website is retired. Vigor is an Android app only, and notes above about web 
 **Not tested:** a full Google sign-in, a completed fingerprint unlock, music during a rest, offline use.
 
 **Known limits:** very large numbers crowd the screen. The check button does not say why it is off. An exercise dragged onto a superset goes last in it.
+
+## Android 2.2.2 exercise guidance
+
+The library eye button and Form Guide show two positions for each of 35 built-in exercises. Unrecognized exercises retain their available cues and video links. Thirteen muscle portraits use mint highlights with labels below in Form Guide. A practice rating stays local to the welcome screen. The first workout shows how to add, pair and separate moves.
+
+Verified in isolated mobile browsers at 320 × 640 and 390 × 844 with sample data. The walkthrough covered practice rating, exercise previews, selection, pairing, separation and Form Guide tabs. No live account was used.

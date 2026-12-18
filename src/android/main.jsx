@@ -428,13 +428,13 @@ function Tracker() {
 
   const { draft, pending } = personal
   const routine = () => planFromDraft(personal.plans, draft)
-  const setup = async (chosen) => {
+  const setup = async (chosen, exercise) => {
     if (submitting) return
     setSubmitting(true)
     setError('')
     try {
       if (chosen) {
-        const { day, ...state } = firstWeek(chosen)
+        const { day, ...state } = firstWeek(chosen, new Date(), exercise)
         await check(false, { state, onboarding: { action: 'start', guide: dailyGuide({ day }) } })
       } else {
         await check(false, {
@@ -497,7 +497,12 @@ function Tracker() {
   if (snapshot.setup === 'choose' && !personal.week && !draft && !history.length)
     return (
       <Suspense fallback={null}>
-        <Onboarding key={snapshot.userId} start={setup} busy={submitting} error={error} logout={logout} />
+        <Onboarding
+          key={snapshot.userId}
+          {...{ library, dialog, setDialog, error, logout }}
+          start={setup}
+          busy={submitting}
+        />
       </Suspense>
     )
 

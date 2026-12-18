@@ -1,3 +1,4 @@
+import Movement from '@/android/Movement'
 import Muscle from '@/android/Muscle'
 import Profile from './Profile'
 import DragHandle from './DragHandle'
@@ -585,6 +586,7 @@ export function Guide({ exercise: entry, library, history, close }) {
       <div id="exercise-panel-form" role="tabpanel" aria-labelledby="exercise-tab-form" hidden={tab !== 'form'} className="space-y-5">
         {tab === 'form' && (
           <>
+            <Movement name={exercise.name} />
             {video.embed && (
               <iframe
                 className="w-full aspect-video rounded-xl"
