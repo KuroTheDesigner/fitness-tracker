@@ -38,7 +38,15 @@ test('replay keeps round order, gaps and original letters before and after uploa
   const labels = (sets) => replayGroups(sets).map((group) =>
     group.sets.map((s) => s.name + ' ' + s.number + s.letter))
   expect(labels(local.sets)).toEqual([['Press 1A', 'Fly 1C', 'Fly 2C', 'Press 3A'], ['Curl 1']])
-  expect(labels([...local.sets].reverse())).toEqual(labels(local.sets))
+  const snapshot = {
+    library: items.map(({ name }) => ({ id: name, name })),
+    history: [{ id: 'one', sets: local.sets.map(({ name, number, block, slot, reps, weight }) =>
+      ({ exerciseId: name, number, block, slot, reps, weight })).reverse() }],
+  }
+  const synced = historyWithPending(snapshot, [{ items, clientId: 'one' }])
+  expect(synced).toHaveLength(1)
+  expect(synced[0].pending).toBeFalsy()
+  expect(labels(synced[0].sets)).toEqual(labels(local.sets))
   expect(labels([{ name: 'Row', number: 2 }, { name: 'Fly', number: 1 }]))
     .toEqual([['Row 2'], ['Fly 1']])
 })

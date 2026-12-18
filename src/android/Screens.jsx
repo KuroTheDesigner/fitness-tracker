@@ -945,28 +945,31 @@ export function Details({ session, close, dialog, setDialog, library, history })
         </>
       )}
       {!session.sets.length && <p>This older workout has no linked set details.</p>}
-      {grouped.map(({ name, sets }) => (
+      {grouped.map(({ name, sets }, index) => (
         <button
           className="panel panel-tap mb-3 w-full text-left"
           key={name}
           onClick={() => setDialog({ guide: sets[0] })}
           aria-label={'Form guide and history for ' + name}
+          aria-describedby={'summary-sets-' + index}
         >
           <span className="row">
             <b>{name || 'Previous exercise'}</b>
             <ChevronRight className="chev" size={18} />
           </span>
-          {sets.map((s, i) => (
-            <span key={i} className="row mt-2 tabular text-sm">
-              <span>Set {s.number}</span>
-              <span>
-                {s.weight ? s.weight + ' kg × ' : ''}
-                {s.reps} reps
+          <span id={'summary-sets-' + index}>
+            {sets.map((s, i) => (
+              <span key={i} className="row mt-2 tabular text-sm">
+                <span>Set {s.number}</span>
+                <span>
+                  {s.weight ? s.weight + ' kg × ' : ''}
+                  {s.reps} reps
+                </span>
+                {s.pr && <Trophy size={16} color="gold" />}
+                <small className={s.effort}>{s.effort}</small>
               </span>
-              {s.pr && <Trophy size={16} color="gold" />}
-              <small className={s.effort}>{s.effort}</small>
-            </span>
-          ))}
+            ))}
+          </span>
         </button>
       ))}
     </>
