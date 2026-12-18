@@ -1,6 +1,10 @@
 # Business Requirements Document (BRD)
 
+People can compare muscle targets when choosing exercises and reviewing a workout. Form Guide keeps the muscle names and roles under each illustration. History opens separately. Browser checks with sample data verified the drawings, picker, workout breakdown and both tabs.
+
 ## Volte 2.2.1 · Reviewing finished workouts · 18 December 2026
+
+The in-place update on the Tecno preserved the signed-in session. Volte 2.2.1 showed Synced after launch.
 
 Users can revisit a movement from a finished workout, see their best weight and follow a superset round by round. The app records the positions at Finish so later plan edits cannot rearrange a saved workout. It leaves earlier workouts without saved positions ungrouped.
 

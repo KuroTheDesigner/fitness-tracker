@@ -1,3 +1,4 @@
+import Muscle from '@/android/Muscle'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import ExerciseCards from './ExerciseCards'
 import { ArrowLeft, ArrowUp, Check, Circle, CircleCheck, Pause, Play, Plus, RotateCcw, SkipForward } from 'lucide-react'
@@ -197,7 +198,8 @@ function Library({ library, used = [], add, close, swap, pair, confirm }) {
                       : add(e)
                   }
                 >
-                  <div>
+                  <Muscle name={e.muscle} />
+                  <div className="flex-1">
                     <b>{e.name}</b>
                     <p>
                       {e.muscle} · {e.equipment || (e.body ? 'Bodyweight' : 'Weighted')}
