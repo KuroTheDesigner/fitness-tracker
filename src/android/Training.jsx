@@ -277,12 +277,8 @@ const joinGroup = (list, base, others) => {
 
 const tasks = [
   ['add', 'Add an exercise'],
-  [
-    'pair',
-    'Create a superset',
-    'Open an exercise’s three-dot menu, choose Create superset and pair it with another move.',
-  ],
-  ['split', 'Separate the exercises', 'Open a paired exercise’s menu and tap Move out of superset.'],
+  ['pair', 'Create a superset'],
+  ['split', 'Separate the exercises'],
 ]
 
 function FirstWorkout({ library, items, guide, complete, busy, add, full, logout }) {
@@ -292,6 +288,11 @@ function FirstWorkout({ library, items, guide, complete, busy, add, full, logout
     adding && library.find((e) => !items.some((item) => item.name.toLowerCase() === e.name.toLowerCase()))
   const paired = items.find((e) => e.group)
   const splitting = next?.[0] === 'split' && paired
+  const hint = adding
+    ? 'Tap Add exercise. Preview a move with the eye or add it with +.'
+    : splitting
+      ? 'Open a paired exercise’s menu and tap Move out of superset.'
+      : 'Open an exercise’s three-dot menu, choose Create superset and pair it with another move.'
   const example = splitting ? paired : items.find((e) => !e.group) || items[0]
   return (
     <section className="panel mb-4">
@@ -300,7 +301,7 @@ function FirstWorkout({ library, items, guide, complete, busy, add, full, logout
         <small aria-live="polite">{guide.steps.length} / 3</small>
       </div>
       <ul className="space-y-2 my-3">
-        {tasks.map(([key, label, hint]) => {
+        {tasks.map(([key, label]) => {
           const done = guide.steps.includes(key)
           return (
             <li key={key} className="flex items-start gap-2">
@@ -311,11 +312,7 @@ function FirstWorkout({ library, items, guide, complete, busy, add, full, logout
               )}
               <div className="flex-1">
                 <b className={done ? 'text-primary' : ''}>{label}</b>
-                {key === next?.[0] && (
-                  <p className="mt-1">
-                    {adding ? 'Tap Add exercise. Preview a move with the eye or add it with +.' : hint}
-                  </p>
-                )}
+                {key === next?.[0] && <p className="mt-1">{hint}</p>}
               </div>
             </li>
           )

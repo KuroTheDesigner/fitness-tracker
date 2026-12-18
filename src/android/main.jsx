@@ -497,7 +497,12 @@ function Tracker() {
   if (snapshot.setup === 'choose' && !personal.week && !draft && !history.length)
     return (
       <Suspense fallback={null}>
-        <Onboarding library={library} key={snapshot.userId} start={setup} busy={submitting} error={error} logout={logout} />
+        <Onboarding
+          key={snapshot.userId}
+          {...{ library, dialog, setDialog, error, logout }}
+          start={setup}
+          busy={submitting}
+        />
       </Suspense>
     )
 

@@ -20,8 +20,7 @@ const headings = [
   ['Training', 'days.'],
 ]
 
-function SampleSet() {
-  const [rating, setRating] = useState(false)
+function SampleSet({ dialog, setDialog }) {
   const [effort, setEffort] = useState('')
   return (
     <div className="mt-4">
@@ -35,7 +34,7 @@ function SampleSet() {
         <button
           className={'icon effort ' + effort}
           aria-label={effort ? 'Undo sample rating' : 'Rate sample set'}
-          onClick={() => (effort ? setEffort('') : setRating(true))}
+          onClick={() => (effort ? setEffort('') : setDialog({ type: 'practice' }))}
         >
           {effort || <Check className="rounded-full border border-primary text-primary p-1" />}
         </button>
@@ -45,13 +44,13 @@ function SampleSet() {
           ? 'Tap the rating to reopen the set.'
           : 'After entering weight and reps, tap the check to rate your effort.'}
       </p>
-      {rating && (
+      {dialog?.type === 'practice' && (
         <EffortRating
           exerciseName="Practice · Goblet squat"
-          onSkip={() => setRating(false)}
+          onSkip={() => setDialog(null)}
           onSelect={(value) => {
             setEffort(value)
-            setRating(false)
+            setDialog(null)
           }}
         />
       )}
@@ -59,8 +58,8 @@ function SampleSet() {
   )
 }
 
-export default function Onboarding({ library, start, busy, error, logout }) {
-  const [picking, setPicking] = useState(false)
+export default function Onboarding({ library, start, busy, error, logout, dialog, setDialog }) {
+  const pick = () => setDialog({ type: 'firstExercise' })
   const [exercise, setExercise] = useState()
   const [step, setStep] = useState(0)
   const [chosen, setChosen] = useState(presets[1][1])
@@ -96,7 +95,7 @@ export default function Onboarding({ library, start, busy, error, logout }) {
             <p className="mt-2 text-base">
               Choose your days and first exercise. Then try pairing two moves into a superset.
             </p>
-            <SampleSet />
+            <SampleSet dialog={dialog} setDialog={setDialog} />
           </>
         ) : step === 1 ? (
           <>
@@ -153,20 +152,20 @@ export default function Onboarding({ library, start, busy, error, logout }) {
               })}
             </div>
             {exercise && (
-              <button className="row w-full py-3 text-left" disabled={busy} onClick={() => setPicking(true)}>
+              <button className="row w-full py-3 text-left" disabled={busy} onClick={pick}>
                 <Muscle name={exercise.muscle} />
                 <b className="flex-1">{exercise.name}</b>
                 <ArrowRight className="text-primary" size={20} />
               </button>
             )}
-            {picking && (
+            {dialog?.type === 'firstExercise' && (
               <Library
                 library={library}
                 first
-                close={() => setPicking(false)}
+                close={() => setDialog(null)}
                 add={(move) => {
                   setExercise(move)
-                  setPicking(false)
+                  setDialog(null)
                 }}
               />
             )}
@@ -194,7 +193,7 @@ export default function Onboarding({ library, start, busy, error, logout }) {
           className="auth-cta-primary !mt-0 flex items-center justify-center gap-2"
           disabled={busy || (step === 2 && !chosen.length)}
           onClick={() =>
-            step < 2 ? change(step + 1) : exercise ? start(chosen, exercise) : setPicking(true)
+            step < 2 ? change(step + 1) : exercise ? start(chosen, exercise) : pick()
           }
         >
           {step < 2
