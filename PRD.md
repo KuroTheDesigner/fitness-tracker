@@ -497,6 +497,12 @@ The library eye button and Form Guide show two positions for each of 35 built-in
 
 Verified in isolated mobile browsers at 320 × 640 and 390 × 844 with sample data. The walkthrough covered practice rating, exercise previews, selection, pairing, separation and Form Guide tabs. No live account was used.
 
+## Android 2.3.2 hero titles · 20 December 2026
+
+Hero titles on Home, the Workout tab and a past workout no longer split a word across lines. They wrap between words, and shrink only when their longest word would not fit. The training header keeps its one-line ellipsis.
+
+**Tested in a mobile browser at 320, 360 and 390 px with sample data:** "Workout F", "Upper Body Push Day" (42 px at all three) and "Conditioning Circuit" (27 px at 320, 42 px at 390). **Tested on the Tecno (release 2.3.2, in-place update):** stayed signed in and synced; home title whole. No set was rated or saved.
+
 ## Android 2.3.1 touch buttons · 19 December 2026
 
 Buttons follow one phone scale: 44, 48 and 56 px tall, 48 px icon buttons, one 14 px corner. A screen's main action is a solid mint button; secondary actions are mint-tinted; quiet ones are text. A tap shrinks the button and darkens it; there is no glow. Text links such as "Account" and "More" have 44 px tap areas. The rest pill's pause, reset and skip are 44 px. Under each exercise, "Rest now" and "Set" share a row with a minus button that removes the last set.
