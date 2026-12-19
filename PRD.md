@@ -496,3 +496,23 @@ The website is retired. Vigor is an Android app only, and notes above about web 
 The library eye button and Form Guide show two positions for each of 35 built-in exercises. Unrecognized exercises retain their available cues and video links. Thirteen muscle portraits use mint highlights with labels below in Form Guide. A practice rating stays local to the welcome screen. The first workout shows how to add, pair and separate moves.
 
 Verified in isolated mobile browsers at 320 × 640 and 390 × 844 with sample data. The walkthrough covered practice rating, exercise previews, selection, pairing, separation and Form Guide tabs. No live account was used.
+
+## Android 2.3.0 visual pass · 19 December 2026
+
+| Area | Change |
+|---|---|
+| Finish | "Unfinished exercises" is the heading. Each one shows a dot per rated set. One green check finishes; the X closes. |
+| Workout | The next set to rate carries a mint marker. The rest pill shows a ring that empties as the rest runs down. |
+| Motion | Pop-ups, sheets and pages open and close with a short glitch. Swiping between the main tabs does not. |
+| Icons | Library rows and suggestions show what the exercise is (bench, bar, cable, body). Muscle portraits stay where the muscle matters. |
+| Muscle filter | A grid of portraits replaces the dropdown, in the library and in custom exercises. |
+| Progress | The muscle map leads, then Trends, then the three latest records and "More". The stat cards are gone. |
+| Personal bests | Own page, grouped by month. Each record shows its pictogram, its gain, and bars for the best and the earlier best. |
+| Muscle sheet | Swipe down to close. Shows the muscle zoomed in at full colour with the rest dimmed, sets against target as cells, a stepper, "Lock in", and the exercises that fed it. |
+| Form guide | Start and finish stills of 34 movement models built in Blender. Tapping them opens the model, which turns by drag and zooms by pinch. The models ship in the APK. |
+
+**Tested in a mobile browser at 390 × 844 with sample data:** every row above. **Tested on the Tecno (release 2.3.0, in-place update):** it stayed signed in and synced; Progress, the chest sheet with swipe-down, the next-set marker, the form guide stills and the 3D model with drag. No workout was rated or saved.
+
+**Not tested on the Tecno:** the finish dialog, the rest ring and the records page with real records (the account has no history yet).
+
+**Website (branch `web-decard`, not deployed):** lists are rows split by hairlines instead of cards; stat cards became one ruled strip; page-wide wrapper cards are gone. Buttons share one scale: 36, 44 and 48 px tall with 10, 12 and 14 px corners. Checked in a mobile browser with sample data.

@@ -50,7 +50,7 @@ const EffortRating = ({ onSelect, onSkip, exerciseName }) => {
   const dismiss = useCallback(() => {
     if (closing) return
     setClosing(true)
-    timer.current = setTimeout(() => onSkip(), 165)
+    timer.current = setTimeout(() => onSkip(), 200)
   }, [closing, onSkip])
 
   return createPortal(

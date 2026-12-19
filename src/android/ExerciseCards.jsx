@@ -137,7 +137,7 @@ function rateHint(s, body) {
   return ''
 }
 
-const SetRow = memo(function SetRow({ s, i, j, body, letter, last, older, best, editSet, onRate }) {
+const SetRow = memo(function SetRow({ s, i, j, body, letter, last, older, best, next, editSet, onRate }) {
   const [showHint, setShowHint] = useState(false)
   if (!s) return null
   const hint = s.effort ? '' : rateHint(s, body)
@@ -157,7 +157,7 @@ const SetRow = memo(function SetRow({ s, i, j, body, letter, last, older, best, 
     />
   )
   return (
-    <div className={cn('set', s.effort ? 'done' : (s.weight || s.reps) && 'in-progress')}>
+    <div className={cn('set', s.effort ? 'done' : (s.weight || s.reps) && 'in-progress', next && 'is-next')}>
       <span className="tabular">
         {best ? (
           <span className="trophy-pop text-xs leading-tight">
@@ -286,6 +286,15 @@ export default function ExerciseCards({
     return [...result]
   }, [items, byExercise])
 
+  // The first unrated set in the order the rows appear, so supersets alternate.
+  const next = useMemo(() => {
+    for (const [, group] of groups) {
+      const count = Math.max(...group.map((x) => x.e.sets.length))
+      for (let j = 0; j < count; j++)
+        for (const { e, i } of group) if (e.sets[j] && !e.sets[j].effort) return i + '-' + j
+    }
+  }, [groups])
+
   function setRest(group, value) {
     patch({ items: items.map((e, i) => (group.some((x) => x.i === i) ? { ...e, rest: value } : e)) })
   }
@@ -350,6 +359,7 @@ export default function ExerciseCards({
                       last={last}
                       older={older}
                       best={entry.bestIdx === j}
+                      next={next === entry.i + '-' + j}
                       editSet={editSet}
                       onRate={onRate}
                     />

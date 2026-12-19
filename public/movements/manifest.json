@@ -1,0 +1,527 @@
+{
+  "Goblet squat": {
+    "glb": "movements/goblet-squat.glb",
+    "start": "movements/goblet-squat-start.webp",
+    "finish": "movements/goblet-squat-finish.webp",
+    "camera": {
+      "azimuth": 43,
+      "elevation": 9,
+      "distance": 3.25525
+    },
+    "target": [
+      -0.01382,
+      0.83278,
+      -0.03774
+    ]
+  },
+  "Barbell squat": {
+    "glb": "movements/barbell-squat.glb",
+    "start": "movements/barbell-squat-start.webp",
+    "finish": "movements/barbell-squat-finish.webp",
+    "camera": {
+      "azimuth": 127,
+      "elevation": 10,
+      "distance": 3.27879
+    },
+    "target": [
+      0.04712,
+      0.88114,
+      -0.16019
+    ]
+  },
+  "Bodyweight squat": {
+    "glb": "movements/bodyweight-squat.glb",
+    "start": "movements/bodyweight-squat-start.webp",
+    "finish": "movements/bodyweight-squat-finish.webp",
+    "camera": {
+      "azimuth": 63,
+      "elevation": 8,
+      "distance": 3.11397
+    },
+    "target": [
+      0.04023,
+      0.85797,
+      0.18152
+    ]
+  },
+  "Reverse lunge": {
+    "glb": "movements/reverse-lunge.glb",
+    "start": "movements/reverse-lunge-start.webp",
+    "finish": "movements/reverse-lunge-finish.webp",
+    "camera": {
+      "azimuth": 70,
+      "elevation": 9,
+      "distance": 3.25483
+    },
+    "target": [
+      -0.00598,
+      0.82965,
+      -0.27221
+    ]
+  },
+  "Dumbbell press": {
+    "glb": "movements/dumbbell-press.glb",
+    "start": "movements/dumbbell-press-start.webp",
+    "finish": "movements/dumbbell-press-finish.webp",
+    "camera": {
+      "azimuth": 39,
+      "elevation": 24,
+      "distance": 3.55567
+    },
+    "target": [
+      -0.13478,
+      0.50416,
+      -0.22545
+    ]
+  },
+  "Neutral Grip Dumbbell Press": {
+    "glb": "movements/neutral-grip-dumbbell-press.glb",
+    "start": "movements/neutral-grip-dumbbell-press-start.webp",
+    "finish": "movements/neutral-grip-dumbbell-press-finish.webp",
+    "camera": {
+      "azimuth": 37,
+      "elevation": 31,
+      "distance": 3.63014
+    },
+    "target": [
+      -0.13948,
+      0.45447,
+      -0.23657
+    ]
+  },
+  "Bench press": {
+    "glb": "movements/bench-press.glb",
+    "start": "movements/bench-press-start.webp",
+    "finish": "movements/bench-press-finish.webp",
+    "camera": {
+      "azimuth": 51,
+      "elevation": 21,
+      "distance": 3.85959
+    },
+    "target": [
+      0.00353,
+      0.69908,
+      -0.24209
+    ]
+  },
+  "Push-up": {
+    "glb": "movements/push-up.glb",
+    "start": "movements/push-up-start.webp",
+    "finish": "movements/push-up-finish.webp",
+    "camera": {
+      "azimuth": 85,
+      "elevation": 4,
+      "distance": 3.07993
+    },
+    "target": [
+      0.01019,
+      0.42121,
+      -0.0262
+    ]
+  },
+  "Incline dumbbell press": {
+    "glb": "movements/incline-dumbbell-press.glb",
+    "start": "movements/incline-dumbbell-press-start.webp",
+    "finish": "movements/incline-dumbbell-press-finish.webp",
+    "camera": {
+      "azimuth": 43,
+      "elevation": 21,
+      "distance": 3.81055
+    },
+    "target": [
+      -0.15813,
+      0.63442,
+      -0.19873
+    ]
+  },
+  "Incline bench press": {
+    "glb": "movements/incline-bench-press.glb",
+    "start": "movements/incline-bench-press-start.webp",
+    "finish": "movements/incline-bench-press-finish.webp",
+    "camera": {
+      "azimuth": 48,
+      "elevation": 24,
+      "distance": 3.99431
+    },
+    "target": [
+      0.05083,
+      0.82444,
+      -0.20359
+    ]
+  },
+  "Dumbbell row": {
+    "glb": "movements/dumbbell-row.glb",
+    "start": "movements/dumbbell-row-start.webp",
+    "finish": "movements/dumbbell-row-finish.webp",
+    "camera": {
+      "azimuth": 124,
+      "elevation": 17,
+      "distance": 2.7589
+    },
+    "target": [
+      -0.20413,
+      0.56316,
+      -0.07652
+    ]
+  },
+  "3 Point Dumbbell Row": {
+    "glb": "movements/3-point-dumbbell-row.glb",
+    "start": "movements/3-point-dumbbell-row-start.webp",
+    "finish": "movements/3-point-dumbbell-row-finish.webp",
+    "camera": {
+      "azimuth": 129,
+      "elevation": 17,
+      "distance": 2.7886
+    },
+    "target": [
+      -0.09464,
+      0.5523,
+      0.21115
+    ]
+  },
+  "Cable row": {
+    "glb": "movements/cable-row.glb",
+    "start": "movements/cable-row-start.webp",
+    "finish": "movements/cable-row-finish.webp",
+    "camera": {
+      "azimuth": 115,
+      "elevation": 15,
+      "distance": 4.96068
+    },
+    "target": [
+      -0.17974,
+      1.08321,
+      0.49535
+    ]
+  },
+  "Pull-up": {
+    "glb": "movements/pull-up.glb",
+    "start": "movements/pull-up-start.webp",
+    "finish": "movements/pull-up-finish.webp",
+    "camera": {
+      "azimuth": 148,
+      "elevation": 8,
+      "distance": 5.05093
+    },
+    "target": [
+      -0.07903,
+      1.09417,
+      0.12648
+    ]
+  },
+  "Lat pulldown": {
+    "glb": "movements/lat-pulldown.glb",
+    "start": "movements/lat-pulldown-start.webp",
+    "finish": "movements/lat-pulldown-finish.webp",
+    "camera": {
+      "azimuth": 116,
+      "elevation": 11,
+      "distance": 4.46756
+    },
+    "target": [
+      -0.02799,
+      1.13761,
+      0.42606
+    ]
+  },
+  "Romanian deadlift": {
+    "glb": "movements/romanian-deadlift.glb",
+    "start": "movements/romanian-deadlift-start.webp",
+    "finish": "movements/romanian-deadlift-finish.webp",
+    "camera": {
+      "azimuth": 115,
+      "elevation": 6,
+      "distance": 3.20046
+    },
+    "target": [
+      -0.02382,
+      0.84004,
+      0.10523
+    ]
+  },
+  "Dumbbell Romanian Deadlift": {
+    "glb": "movements/dumbbell-romanian-deadlift.glb",
+    "start": "movements/dumbbell-romanian-deadlift-start.webp",
+    "finish": "movements/dumbbell-romanian-deadlift-finish.webp",
+    "camera": {
+      "azimuth": 98,
+      "elevation": 5,
+      "distance": 3.1108
+    },
+    "target": [
+      -0.02324,
+      0.84565,
+      0.08566
+    ]
+  },
+  "Leg curl": {
+    "glb": "movements/leg-curl.glb",
+    "start": "movements/leg-curl-start.webp",
+    "finish": "movements/leg-curl-finish.webp",
+    "camera": {
+      "azimuth": 66,
+      "elevation": 14,
+      "distance": 2.77987
+    },
+    "target": [
+      -0.06665,
+      0.6492,
+      0.27892
+    ]
+  },
+  "Shoulder press": {
+    "glb": "movements/shoulder-press.glb",
+    "start": "movements/shoulder-press-start.webp",
+    "finish": "movements/shoulder-press-finish.webp",
+    "camera": {
+      "azimuth": 38,
+      "elevation": 11,
+      "distance": 3.65672
+    },
+    "target": [
+      -0.01283,
+      0.85186,
+      0.10104
+    ]
+  },
+  "Overhead press": {
+    "glb": "movements/overhead-press.glb",
+    "start": "movements/overhead-press-start.webp",
+    "finish": "movements/overhead-press-finish.webp",
+    "camera": {
+      "azimuth": 49,
+      "elevation": 9,
+      "distance": 3.98814
+    },
+    "target": [
+      0.06615,
+      1.16408,
+      0.18351
+    ]
+  },
+  "Lateral raise": {
+    "glb": "movements/lateral-raise.glb",
+    "start": "movements/lateral-raise-start.webp",
+    "finish": "movements/lateral-raise-finish.webp",
+    "camera": {
+      "azimuth": 26,
+      "elevation": 11,
+      "distance": 3.29939
+    },
+    "target": [
+      0.03776,
+      0.86858,
+      0.14843
+    ]
+  },
+  "Dumbbell Lateral Raises": {
+    "glb": "movements/lateral-raise.glb",
+    "start": "movements/lateral-raise-start.webp",
+    "finish": "movements/lateral-raise-finish.webp",
+    "camera": {
+      "azimuth": 26,
+      "elevation": 11,
+      "distance": 3.29939
+    },
+    "target": [
+      0.03776,
+      0.86858,
+      0.14843
+    ]
+  },
+  "Biceps curl": {
+    "glb": "movements/biceps-curl.glb",
+    "start": "movements/biceps-curl-start.webp",
+    "finish": "movements/biceps-curl-finish.webp",
+    "camera": {
+      "azimuth": 37,
+      "elevation": 10,
+      "distance": 3.02726
+    },
+    "target": [
+      -0.00548,
+      0.86707,
+      0.19053
+    ]
+  },
+  "Cable curl": {
+    "glb": "movements/cable-curl.glb",
+    "start": "movements/cable-curl-start.webp",
+    "finish": "movements/cable-curl-finish.webp",
+    "camera": {
+      "azimuth": 59,
+      "elevation": 10,
+      "distance": 4.53614
+    },
+    "target": [
+      0.00538,
+      1.09626,
+      0.64306
+    ]
+  },
+  "Hammer curl": {
+    "glb": "movements/hammer-curl.glb",
+    "start": "movements/hammer-curl-start.webp",
+    "finish": "movements/hammer-curl-finish.webp",
+    "camera": {
+      "azimuth": 53,
+      "elevation": 9,
+      "distance": 3.03646
+    },
+    "target": [
+      0.01734,
+      0.86309,
+      0.18498
+    ]
+  },
+  "Triceps pushdown": {
+    "glb": "movements/triceps-pushdown.glb",
+    "start": "movements/triceps-pushdown-start.webp",
+    "finish": "movements/triceps-pushdown-finish.webp",
+    "camera": {
+      "azimuth": 113,
+      "elevation": 10,
+      "distance": 4.49179
+    },
+    "target": [
+      -0.10497,
+      1.12725,
+      0.68772
+    ]
+  },
+  "Rope pushdown": {
+    "glb": "movements/rope-pushdown.glb",
+    "start": "movements/rope-pushdown-start.webp",
+    "finish": "movements/rope-pushdown-finish.webp",
+    "camera": {
+      "azimuth": 65,
+      "elevation": 11,
+      "distance": 4.46895
+    },
+    "target": [
+      0.01091,
+      1.10073,
+      0.65184
+    ]
+  },
+  "Overhead extension": {
+    "glb": "movements/overhead-extension.glb",
+    "start": "movements/overhead-extension-start.webp",
+    "finish": "movements/overhead-extension-finish.webp",
+    "camera": {
+      "azimuth": 114,
+      "elevation": 8,
+      "distance": 3.97879
+    },
+    "target": [
+      -0.05478,
+      1.06973,
+      -0.05863
+    ]
+  },
+  "Calf raise": {
+    "glb": "movements/calf-raise.glb",
+    "start": "movements/calf-raise-start.webp",
+    "finish": "movements/calf-raise-finish.webp",
+    "camera": {
+      "azimuth": 128,
+      "elevation": 5,
+      "distance": 3.73903
+    },
+    "target": [
+      -0.01915,
+      0.9859,
+      0.201
+    ]
+  },
+  "Hip thrust": {
+    "glb": "movements/hip-thrust.glb",
+    "start": "movements/hip-thrust-start.webp",
+    "finish": "movements/hip-thrust-finish.webp",
+    "camera": {
+      "azimuth": 127,
+      "elevation": 17,
+      "distance": 3.51831
+    },
+    "target": [
+      -0.02584,
+      0.46276,
+      -0.00996
+    ]
+  },
+  "Crunch": {
+    "glb": "movements/crunch.glb",
+    "start": "movements/crunch-start.webp",
+    "finish": "movements/crunch-finish.webp",
+    "camera": {
+      "azimuth": 68,
+      "elevation": 16,
+      "distance": 2.79093
+    },
+    "target": [
+      -0.03654,
+      0.26579,
+      0.01056
+    ]
+  },
+  "Deadlift": {
+    "glb": "movements/deadlift.glb",
+    "start": "movements/deadlift-start.webp",
+    "finish": "movements/deadlift-finish.webp",
+    "camera": {
+      "azimuth": 112,
+      "elevation": 5,
+      "distance": 3.80044
+    },
+    "target": [
+      -0.02702,
+      0.82315,
+      0.12166
+    ]
+  },
+  "Wrist curl": {
+    "glb": "movements/wrist-curl.glb",
+    "start": "movements/wrist-curl-start.webp",
+    "finish": "movements/wrist-curl-finish.webp",
+    "camera": {
+      "azimuth": 72,
+      "elevation": 15,
+      "distance": 2.42916
+    },
+    "target": [
+      -0.01747,
+      0.57066,
+      0.26114
+    ]
+  },
+  "Hip adduction": {
+    "glb": "movements/hip-adduction.glb",
+    "start": "movements/hip-adduction-start.webp",
+    "finish": "movements/hip-adduction-finish.webp",
+    "camera": {
+      "azimuth": 30,
+      "elevation": 26,
+      "distance": 2.95228
+    },
+    "target": [
+      -0.12039,
+      0.57144,
+      0.11319
+    ]
+  },
+  "Hip abduction": {
+    "glb": "movements/hip-abduction.glb",
+    "start": "movements/hip-abduction-start.webp",
+    "finish": "movements/hip-abduction-finish.webp",
+    "camera": {
+      "azimuth": 65,
+      "elevation": 29,
+      "distance": 3.11
+    },
+    "target": [
+      -0.06317,
+      0.50804,
+      0.15206
+    ]
+  }
+}

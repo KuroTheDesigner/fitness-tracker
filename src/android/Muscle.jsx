@@ -26,3 +26,24 @@ export default function Muscle({ name, size = 40 }) {
     />
   )
 }
+
+// A picture grid for choosing one muscle group. With `all`, the first tile clears the choice.
+export function MuscleGrid({ value, onChange, all, label }) {
+  const choices = all ? ['', ...portraits] : portraits
+  return (
+    <div className="muscle-grid" role="radiogroup" aria-label={label}>
+      {choices.map((name) => (
+        <button
+          key={name || 'all'}
+          type="button"
+          role="radio"
+          aria-checked={value === name}
+          onClick={() => onChange(name)}
+        >
+          {name ? <Muscle name={name} size={44} /> : <span className="muscle-grid-all">All</span>}
+          <span>{name || 'All muscles'}</span>
+        </button>
+      ))}
+    </div>
+  )
+}

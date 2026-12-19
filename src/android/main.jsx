@@ -28,6 +28,7 @@ import {
 } from './model'
 import { Overview, Week, Progress, Details, Nutrition, Account } from './Screens'
 import { SignIn } from './SignIn'
+import Records from './Records'
 
 const Training = lazy(() => import('./Training'))
 const Onboarding = lazy(() => import('./Onboarding'))
@@ -367,9 +368,14 @@ function Tracker() {
   useEffect(() => {
     const listener = App.addListener('backButton', () => {
       if (dialog) setDialog(dialog.from || null)
-      else if (detail) setDetail(null)
-      else if (current.current?.guide) App.minimizeApp()
-      else if (training) setTraining(false)
+      else if (detail) {
+        setTabDir('glitch')
+        setDetail(null)
+      } else if (current.current?.guide) App.minimizeApp()
+      else if (training) {
+        setTabDir('glitch')
+        setTraining(false)
+      }
       else if (tab !== 'dashboard') setTab('dashboard')
       else App.minimizeApp()
     })
@@ -447,7 +453,9 @@ function Tracker() {
     }
   }
   const savePlan = () => {
-    if (save({ draft: null, plans: routine() })) setTraining(false)
+    if (!save({ draft: null, plans: routine() })) return
+    setTabDir('glitch')
+    setTraining(false)
   }
   const finish = async () => {
     flushPersist()
@@ -643,14 +651,33 @@ function Tracker() {
               close={() => {
                 flushPersist()
                 setDialog(null)
+                setTabDir('glitch')
                 setTraining(false)
               }}
             />
           </Suspense>
         </div>
+      ) : detail === 'records' ? (
+        <div key="records" className="view-stage view-push">
+          <Records
+            history={history}
+            library={library}
+            close={() => {
+              setTabDir('glitch')
+              setDetail(null)
+            }}
+          />
+        </div>
       ) : view ? (
         <div key={'detail-' + view.id} className="view-stage view-push">
-          <Details {...props} session={view} close={() => setDetail(null)} />
+          <Details
+            {...props}
+            session={view}
+            close={() => {
+              setTabDir('glitch')
+              setDetail(null)
+            }}
+          />
         </div>
       ) : (
         <>

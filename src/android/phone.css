@@ -936,12 +936,6 @@ b {
 .view-left {
   animation: view-from-left var(--dur-normal) var(--ease-out-expo) backwards;
 }
-.view-up {
-  animation: view-from-bottom 280ms var(--ease-out-expo) backwards;
-}
-.view-push {
-  animation: view-push-in 260ms var(--ease-out-expo) backwards;
-}
 .view-fade {
   animation: view-fade-in 220ms var(--ease-out-expo) backwards;
 }
@@ -960,26 +954,6 @@ b {
   from {
     opacity: 0;
     transform: translate3d(-20px, 0, 0);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes view-from-bottom {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 18px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-@keyframes view-push-in {
-  from {
-    opacity: 0;
-    transform: translate3d(26px, 0, 0);
   }
   to {
     opacity: 1;
@@ -1356,7 +1330,6 @@ b {
   overscroll-behavior: contain;
   overflow-wrap: anywhere;
   box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.6);
-  animation: sheet-in var(--dur-sheet) var(--ease-out-expo) both;
   transition: transform 240ms var(--ease-out-expo);
 }
 .sheet.is-dragging {
@@ -1414,29 +1387,6 @@ b {
 .exercise-guide-muscles li:not(:first-child) small {
   color: var(--text-muted);
 }
-.shade.is-closing .sheet {
-  animation: sheet-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
-}
-@keyframes sheet-in {
-  from {
-    opacity: 0.4;
-    transform: translate3d(0, 48px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-@keyframes sheet-out {
-  from {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-  to {
-    opacity: 0;
-    transform: translate3d(0, 44px, 0);
-  }
-}
 .sheet-handle-zone {
   padding: 2px 0 10px;
   touch-action: none;
@@ -1468,40 +1418,7 @@ b {
   animation: shade-out 160ms ease forwards;
   pointer-events: none;
 }
-.modal-card {
-  animation: modal-in 240ms var(--ease-out-expo) both;
-}
-.modal-backdrop.is-closing .modal-card {
-  animation: modal-out 160ms ease forwards;
-}
-@keyframes modal-in {
-  from {
-    opacity: 0;
-    transform: scale(0.93) translate3d(0, 10px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translate3d(0, 0, 0);
-  }
-}
-@keyframes modal-out {
-  from {
-    opacity: 1;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(0.95) translate3d(0, 6px, 0);
-  }
-}
-
 /* Effort rating sheet */
-.effort-sheet {
-  animation: sheet-in 280ms var(--ease-out-expo) both;
-}
-.modal-backdrop.is-closing .effort-sheet {
-  animation: sheet-out 170ms ease forwards;
-}
 .effort-option {
   animation: row-enter 240ms var(--ease-out-expo) both;
   animation-delay: calc(var(--stagger, 0) * 35ms);
@@ -1926,6 +1843,210 @@ html.app-hidden *::after {
   animation-play-state: paused !important;
 }
 
+/* Glitch: dialogs, sheets and page changes (tab swipes keep their slide) */
+@keyframes glitch-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(-10px, 0, 0) skewX(-6deg);
+    clip-path: inset(42% 0 44% 0);
+    animation-timing-function: steps(1, end);
+  }
+  12% {
+    opacity: 1;
+    transform: translate3d(8px, 0, 0) skewX(5deg);
+    clip-path: inset(8% 0 72% 0);
+    box-shadow: -3px 0 0 rgba(0, 255, 102, 0.55), 3px 0 0 rgba(255, 64, 96, 0.5);
+    animation-timing-function: steps(1, end);
+  }
+  24% {
+    transform: translate3d(-5px, 0, 0);
+    clip-path: inset(62% 0 10% 0);
+    animation-timing-function: steps(1, end);
+  }
+  36% {
+    transform: translate3d(4px, 0, 0);
+    clip-path: inset(24% 0 30% 0);
+    box-shadow: 3px 0 0 rgba(0, 255, 102, 0.45), -3px 0 0 rgba(255, 64, 96, 0.4);
+    animation-timing-function: steps(1, end);
+  }
+  48% {
+    transform: translate3d(-2px, 0, 0);
+    clip-path: inset(0 0 0 0);
+    animation-timing-function: var(--ease-out-expo);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes glitch-out {
+  0% {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 0 0);
+    animation-timing-function: steps(1, end);
+  }
+  30% {
+    transform: translate3d(6px, 0, 0) skewX(4deg);
+    clip-path: inset(18% 0 36% 0);
+    box-shadow: -3px 0 0 rgba(0, 255, 102, 0.5), 3px 0 0 rgba(255, 64, 96, 0.45);
+    animation-timing-function: steps(1, end);
+  }
+  60% {
+    opacity: 0.7;
+    transform: translate3d(-8px, 0, 0);
+    clip-path: inset(58% 0 22% 0);
+    animation-timing-function: steps(1, end);
+  }
+  85% {
+    opacity: 0.4;
+    transform: translate3d(4px, 0, 0);
+    clip-path: inset(46% 0 50% 0);
+  }
+  100% {
+    opacity: 0;
+    clip-path: inset(50% 0 50% 0);
+  }
+}
+/* Pages are taller than the screen, so their slices are measured in screen heights. */
+@keyframes glitch-page {
+  0% {
+    opacity: 0;
+    transform: translate3d(-12px, 0, 0);
+    clip-path: inset(30vh 0 calc(100% - 44vh) 0);
+    animation-timing-function: steps(1, end);
+  }
+  14% {
+    opacity: 1;
+    transform: translate3d(9px, 0, 0) skewX(4deg);
+    clip-path: inset(6vh 0 calc(100% - 20vh) 0);
+    animation-timing-function: steps(1, end);
+  }
+  28% {
+    transform: translate3d(-6px, 0, 0);
+    clip-path: inset(48vh 0 calc(100% - 70vh) 0);
+    animation-timing-function: steps(1, end);
+  }
+  42% {
+    opacity: 0.85;
+    transform: translate3d(3px, 0, 0);
+    clip-path: inset(0 0 calc(100% - 100vh) 0);
+    animation-timing-function: steps(1, end);
+  }
+  54% {
+    opacity: 1;
+    transform: translate3d(-1px, 0, 0);
+    clip-path: inset(0 0 0 0);
+    animation-timing-function: var(--ease-out-expo);
+  }
+  100% {
+    transform: none;
+    clip-path: inset(0 0 0 0);
+  }
+}
+.view-up,
+.view-push,
+.view-glitch {
+  animation: glitch-page 340ms linear backwards;
+}
+.modal-card,
+.sheet,
+.effort-sheet {
+  animation: glitch-in 340ms linear both;
+}
+.modal-backdrop.is-closing .modal-card,
+.modal-backdrop.is-closing .effort-sheet,
+.shade.is-closing .sheet {
+  animation: glitch-out 200ms linear forwards;
+}
+
+/* Finish dialog */
+.finish-dialog h2 {
+  font-size: 30px;
+  line-height: 1;
+}
+.set-dots {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+.set-dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 99px;
+  border: 1.5px solid #5d6b67;
+}
+.set-dots i.is-on {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+.finish-check {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 56px;
+  margin-top: 20px;
+  border-radius: 14px;
+  background: var(--accent-primary);
+  color: #04120a;
+  box-shadow: 0 4px 18px rgba(0, 255, 102, 0.22);
+}
+
+/* Rest countdown ring */
+.rest-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+}
+.status .rest-ring > svg:first-child {
+  position: absolute;
+  inset: 0;
+  width: 30px;
+  height: 30px;
+  transform: rotate(-90deg);
+  fill: none;
+  stroke-width: 3;
+}
+.status .rest-ring > svg:last-child {
+  width: 12px;
+  height: 12px;
+  color: #a6f2e2;
+}
+.rest-ring circle:first-child {
+  stroke: rgba(77, 216, 184, 0.2);
+}
+.rest-ring circle:last-child {
+  stroke: #4dd8b8;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: calc(100 - 100 * var(--left));
+  transition: stroke-dashoffset 500ms linear;
+}
+
+/* The set to do next */
+.set.is-next {
+  position: relative;
+  background: linear-gradient(90deg, rgba(0, 255, 102, 0.16), rgba(0, 255, 102, 0.02) 70%);
+}
+.set.is-next > .tabular {
+  color: var(--accent-primary);
+  font-weight: 700;
+}
+.set.is-next::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 50%;
+  width: 4px;
+  height: 22px;
+  margin-top: -11px;
+  border-radius: 99px;
+  background: var(--accent-primary);
+}
+
 /* Accessible reduced motion: remove spatial movement, preserve legible opacity & color feedback */
 @media (prefers-reduced-motion: reduce) {
   .rest-pill::after,
@@ -1945,6 +2066,7 @@ html.app-hidden *::after {
   .view-left,
   .view-up,
   .view-push,
+  .view-glitch,
   .view-fade,
   .row-enter,
   .plate,
@@ -1986,4 +2108,196 @@ html.app-hidden *::after {
   to {
     opacity: 1;
   }
+}
+
+/* Muscle picker grid */
+.muscle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 6px;
+}
+.muscle-grid button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 6px 2px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  line-height: 1.15;
+}
+.muscle-grid button[aria-checked='true'] {
+  border-color: rgba(0, 255, 102, 0.55);
+  background: rgba(0, 255, 102, 0.08);
+  color: var(--accent-primary);
+}
+.muscle-grid-all {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: radial-gradient(circle, #34433f, #19211f);
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+}
+.muscle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 255, 102, 0.55);
+  background: rgba(0, 255, 102, 0.08);
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+/* Personal bests */
+.pr-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 0;
+}
+.pr-row + .pr-row {
+  border-top: 1px solid #1c2422;
+}
+.pr-gain {
+  color: var(--accent-primary);
+  font-size: 14px;
+}
+.pr-bar {
+  display: grid;
+  grid-template-columns: 1fr 64px;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.pr-bar span {
+  height: 6px;
+  width: calc(var(--share) * 100%);
+  border-radius: 99px;
+  background: #4c5b57;
+  transform-origin: left;
+  animation: bar-grow 600ms var(--ease-out-expo) both;
+}
+.pr-bar.is-best span {
+  background: var(--accent-primary);
+}
+.pr-bar em {
+  font-style: normal;
+  font-size: 13px;
+  color: #9da9a5;
+  text-align: right;
+}
+.pr-bar.is-best em {
+  color: #fff;
+  font-weight: 600;
+}
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+.pr-legend {
+  display: flex;
+  gap: 18px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.pr-legend span::before {
+  content: '';
+  display: inline-block;
+  width: 14px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 99px;
+  background: #4c5b57;
+  vertical-align: middle;
+}
+.pr-legend .is-best::before {
+  background: var(--accent-primary);
+}
+
+/* Muscle detail */
+.focus-map {
+  height: min(42dvh, 320px);
+  margin: 0 -18px;
+  background: radial-gradient(ellipse at center, #17201d 0%, transparent 70%);
+}
+.focus-map .rbh-wrapper,
+.focus-map svg {
+  width: 100%;
+  height: 100%;
+}
+.focus-map polygon {
+  cursor: default !important;
+  stroke: #090b0c;
+  stroke-width: 0.25;
+}
+.muscle-count {
+  font-size: 16px;
+  color: var(--text-muted);
+}
+.muscle-count strong {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 52px;
+  line-height: 0.9;
+  font-weight: 400;
+  color: #fff;
+}
+.set-cells {
+  display: flex;
+  gap: 4px;
+}
+.set-cells i {
+  flex: 1;
+  height: 10px;
+  border-radius: 3px;
+  background: #222b29;
+}
+.set-cells i.is-on {
+  background: var(--fill);
+}
+.set-cells i.is-half {
+  background: linear-gradient(90deg, var(--fill) 50%, #222b29 50%);
+}
+.set-cells i.is-over {
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pr-bar span {
+    animation: none;
+  }
+}
+
+/* Exercise demo stills and the 3D viewer */
+.movement {
+  position: relative;
+  padding: 8px 4px 10px;
+  border-radius: 14px;
+  background: radial-gradient(ellipse at 50% 40%, #1a2421, #0d1110 75%);
+}
+.movement img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+}
+.movement-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  color: var(--accent-primary);
+}
+.viewer-3d {
+  height: min(62dvh, 440px);
+  background: radial-gradient(ellipse at 50% 45%, #1a2421, #0d1110 75%);
+  touch-action: none;
+}
+.viewer-3d canvas {
+  display: block;
 }

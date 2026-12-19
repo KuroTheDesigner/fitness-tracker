@@ -26,7 +26,8 @@
     "react-body-highlighter": "^2.0.5",
     "react-dom": "^19.2.0",
     "tailwind-merge": "^3.4.0",
-    "tailwindcss-animate": "^1.0.7"
+    "tailwindcss-animate": "^1.0.7",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.6.11",
