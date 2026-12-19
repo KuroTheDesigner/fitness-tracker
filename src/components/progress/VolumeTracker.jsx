@@ -1,6 +1,6 @@
-import { memo, useCallback, useMemo, useState } from 'react'
-import { format } from 'date-fns'
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Model from 'react-body-highlighter'
+import Pictogram from '@/android/Pictogram'
 import { ChevronRight, Minus, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
@@ -24,6 +24,7 @@ const regions = {
   Abductors: ['abductors'],
 }
 const names = Object.keys(regions)
+const behind = ['Back', 'Triceps', 'Glutes', 'Hamstrings', 'Calves', 'Adductors']
 const colors = ['#763337', '#ff5656', '#ed791f', '#ffd54b', '#39bb73', '#00ff66']
 function band(volume, target) {
   if (!volume) return 1
@@ -54,54 +55,95 @@ const BodyMaps = memo(function BodyMaps({ data, onPick }) {
   )
 })
 
-function Target({ muscle, save, close }) {
+const rgb = (hex) => 'rgb(' + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ') + ')'
+
+// The body diagram cropped to one muscle group, shown at full colour while the rest of the body stays dark.
+function FocusMap({ muscle }) {
+  const box = useRef(null)
+  const data = useMemo(() => [{ name: muscle.name, muscles: muscle.muscles }], [muscle.name, muscle.muscles])
+  useLayoutEffect(() => {
+    const svg = box.current.querySelector('svg')
+    const fill = rgb(muscle.color)
+    const shapes = [...svg.querySelectorAll('polygon')].filter((p) => p.style.fill === fill)
+    if (!shapes.length) return
+    const boxes = shapes.map((p) => p.getBBox())
+    const x = Math.min(...boxes.map((b) => b.x))
+    const y = Math.min(...boxes.map((b) => b.y))
+    const w = Math.max(...boxes.map((b) => b.x + b.width)) - x
+    const h = Math.max(...boxes.map((b) => b.y + b.height)) - y
+    // Pad the crop and keep it square so small muscles still show where they sit.
+    const side = Math.min(200, Math.max(w, h) * 1.7, Math.max(w, h) + 40)
+    svg.setAttribute('viewBox', [x + w / 2 - side / 2, y + h / 2 - side / 2, side, side].join(' '))
+  }, [muscle.color, data])
+  return (
+    <div ref={box} className="focus-map" aria-hidden="true">
+      <Model
+        type={behind.includes(muscle.name) ? 'posterior' : 'anterior'}
+        bodyColor="#1f2725"
+        highlightedColors={[muscle.color]}
+        data={data}
+      />
+    </div>
+  )
+}
+
+function Target({ muscle, library, save, close }) {
   const [value, setValue] = useState(muscle.target)
   const target = Number(value)
   const valid = Number.isInteger(target) && target >= 1 && target <= 100
-  const remaining = Math.max(0, muscle.volume - muscle.target)
+  const cells = Math.ceil(Math.max(target || 0, muscle.volume))
+  const totals = new Map()
+  for (const s of muscle.sources.values()) totals.set(s.name, (totals.get(s.name) || 0) + s.credit * s.sets)
   return (
     <>
-      <div className="row">
-        <h3 className="tabular">
-          {muscle.volume} / {muscle.target} sets
-        </h3>
-        <p className="tabular">
-          {remaining
-            ? remaining + ' over target'
-            : muscle.volume === muscle.target
-              ? 'Target met'
-              : muscle.target - muscle.volume + ' remaining'}
+      <FocusMap muscle={muscle} />
+      <div className="row items-end">
+        <p className="muscle-count tabular">
+          <strong>{muscle.volume}</strong> / {valid ? target : '–'} sets
         </p>
+        <div className="flex items-center gap-1">
+          <button
+            className="icon"
+            disabled={target <= 1}
+            aria-label="Decrease target"
+            onClick={() => setValue(target - 1)}
+          >
+            <Minus size={17} />
+          </button>
+          <input
+            aria-label="Weekly set target"
+            className="w-14 text-center tabular"
+            inputMode="numeric"
+            value={value}
+            onChange={(e) => setValue(e.target.value.replace(/\D/g, '').slice(0, 3))}
+          />
+          <button
+            className="icon"
+            disabled={target >= 100}
+            aria-label="Increase target"
+            onClick={() => setValue(target + 1)}
+          >
+            <Plus size={17} />
+          </button>
+        </div>
       </div>
-      <div className="track">
-        <div style={{ '--progress': muscle.percent / 100, background: muscle.color }} />
-      </div>
-      <div className="row">
-        <b>Weekly target</b>
-        <button
-          className="icon"
-          disabled={target <= 1}
-          aria-label="Decrease target"
-          onClick={() => setValue(target - 1)}
-        >
-          <Minus size={17} />
-        </button>
-        <input
-          aria-label="Weekly set target"
-          className="w-16 text-center tabular"
-          inputMode="numeric"
-          value={value}
-          onChange={(e) => setValue(e.target.value.replace(/\D/g, '').slice(0, 3))}
-        />
-        <button
-          className="icon"
-          disabled={target >= 100}
-          aria-label="Increase target"
-          onClick={() => setValue(target + 1)}
-        >
-          <Plus size={17} />
-        </button>
-      </div>
+      {cells <= 30 ? (
+        <div className="set-cells" style={{ '--fill': muscle.color }}>
+          {Array.from({ length: cells }, (_, i) => (
+            <i
+              key={i}
+              className={cn(
+                i + 1 <= muscle.volume ? 'is-on' : i < muscle.volume && 'is-half',
+                i >= target && 'is-over',
+              )}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="track">
+          <div style={{ '--progress': Math.min(1, muscle.volume / (target || 1)), background: muscle.color }} />
+        </div>
+      )}
       <Button
         className="w-full"
         disabled={!valid}
@@ -109,29 +151,20 @@ function Target({ muscle, save, close }) {
           if (save(target)) close()
         }}
       >
-        Save target
+        Lock in
       </Button>
-      <h3 className="pt-2">Contributions</h3>
-      {!muscle.sources.size && <p>No sets for this muscle this week.</p>}
-      {[...muscle.sources].map(([key, s]) => (
-        <div className="row border-t pt-3" key={key}>
-          <div>
-            <b>{s.name}</b>
-            <p>
-              {s.session} · {format(s.date, 'd MMM, HH:mm')}
-            </p>
-            <p className="tabular">
-              {s.credit === 1 ? 'Primary' : 'Secondary'} · {s.sets} × {s.credit}
-            </p>
-          </div>
-          <b className="text-primary tabular">+{s.credit * s.sets}</b>
+      {[...totals].map(([name, sets]) => (
+        <div className="row" key={name}>
+          <Pictogram exercise={library.find((e) => e.name === name) || { name }} size={32} />
+          <span className="flex-1 truncate">{name}</span>
+          <b className="text-primary tabular">+{sets}</b>
         </div>
       ))}
     </>
   )
 }
 
-export default function VolumeTracker({ sessions, targets = {}, save, dialog, setDialog, Sheet }) {
+export default function VolumeTracker({ sessions, targets = {}, save, dialog, setDialog, library, Sheet }) {
   const [openTargets, setOpenTargets] = useState(false)
 
   const { groups, sortedGroups, data, coverage, progress } = useMemo(() => {
@@ -164,25 +197,7 @@ export default function VolumeTracker({ sessions, targets = {}, save, dialog, se
 
   return (
     <>
-      <section className="panel muscle-map">
-        <div className="row">
-          <div>
-            <h2>{Math.floor(progress)}%</h2>
-            <p>Weekly volume</p>
-          </div>
-          <div className="text-right tabular">
-            <b>{Math.round((coverage / data.length) * 100)}% coverage</b>
-            <p>
-              {coverage} of {data.length} groups
-            </p>
-            <p>
-              {sessions.length} workout{sessions.length === 1 ? '' : 's'}
-            </p>
-          </div>
-        </div>
-        <div className="track">
-          <div style={{ '--progress': progress / 100 }} />
-        </div>
+      <section className="muscle-map">
         <BodyMaps data={data} onPick={pick} />
         <div className="flex gap-1">
           {colors.map((c) => (
@@ -195,20 +210,28 @@ export default function VolumeTracker({ sessions, targets = {}, save, dialog, se
           <span>Goal</span>
           <span>Over</span>
         </div>
+        <div className="row mt-4 tabular">
+          <p>
+            <b className="text-white">{Math.floor(progress)}%</b> of weekly targets
+          </p>
+          <p>
+            {coverage} of {data.length} muscles trained
+          </p>
+        </div>
       </section>
-      <div className="mt-4" />
       {selected && (
-        <Sheet title={selected.name} close={close}>
+        <Sheet title={selected.name} close={close} swipeOnly>
           <Target
             muscle={selected}
+            library={library}
             close={close}
             save={(target) => save({ targets: { ...targets, [selected.name]: target } })}
           />
         </Sheet>
       )}
-      <div className="panel mb-4">
+      <div className="mt-2 mb-4">
         <button
-          className="row w-full text-left"
+          className="row w-full text-left py-2"
           aria-expanded={openTargets}
           onClick={() => setOpenTargets((v) => !v)}
         >

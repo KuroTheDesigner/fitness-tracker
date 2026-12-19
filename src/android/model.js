@@ -204,10 +204,19 @@ export function repTrend(last, older) {
 
 export const rollingStart = (today) => addDays(startOfDay(today), -6)
 
-export const recentRecords = (history) =>
-  history.flatMap(({ completedAt, sets }) =>
-    sets.filter((s) => s.pr).map((s) => ({ ...s, completedAt })),
-  ).slice(0, 5)
+// Each exercise's best set and the best from an earlier workout, newest record first.
+export function personalBests(history) {
+  const map = new Map()
+  for (const { completedAt, sets } of [...history].sort((a, b) => a.completedAt - b.completedAt))
+    for (const set of sets) {
+      const row = { ...set, completedAt, value: score(set) }
+      const cur = map.get(set.name)
+      if (!cur) map.set(set.name, { best: row, before: null })
+      else if (row.value > cur.best.value)
+        map.set(set.name, { best: row, before: cur.best.completedAt < completedAt ? cur.best : cur.before })
+    }
+  return [...map.values()].sort((a, b) => b.best.completedAt - a.best.completedAt)
+}
 
 export function dailyMax(history, name) {
   const days = new Map()

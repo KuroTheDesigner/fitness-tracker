@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import Movement from './Movement'
 import { exercises } from './exercises'
+import { existsSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { muscleCredits } from '@/utils/volumeMath'
 import {
@@ -10,7 +11,7 @@ import {
   draftWrite,
   formVideo,
   needsBackup,
-  recentRecords,
+  personalBests,
   replayGroups,
   repTrend,
   reconcileDraft,
@@ -149,15 +150,13 @@ test('guide videos only embed verified YouTube hosts and IDs', () => {
   expect(formVideo('https://example.org/form.mp4').file).toBe(true)
 })
 
-test('daily maximum uses weight across sessions, recent records use completed history only', () => {
+test('daily maximum uses weight across sessions', () => {
   const history = Array.from({ length: 8 }, (_, i) => ({
     ...on(16 - i),
     sets: [{ name: 'Press', weight: 10 + i, reps: 8, pr: i < 6 }],
   }))
   history.push({ ...on(16), sets: [{ name: 'Press', weight: 42, reps: 1 }] })
   expect(dailyMax(history, 'Press').at(-1).weight).toBe(42)
-  expect(recentRecords(history)).toHaveLength(5)
-  expect(recentRecords(history)[0].weight).toBe(10)
   expect(rollingStart(wednesday)).toEqual(new Date(2026, 11, 10))
 })
 
@@ -223,10 +222,24 @@ test('finishing an old local draft before reconnecting still keeps the routine',
   expect(schedule({ ...week, pending: [session] })[0].items).toMatchObject([{ count: 1 }])
 })
 
-test('each built-in exercise has two illustrated positions and unknown names have none', () => {
+test('each built-in exercise shows start and finish stills that exist, and unknown names show none', () => {
   const render = (name) => renderToStaticMarkup(createElement(Movement, { name }))
   for (const { name } of exercises) {
-    expect(render(name).match(/<svg viewBox=/g), name).toHaveLength(2)
+    const stills = [...render(name).matchAll(/src="\/(movements\/[^"]+\.webp)"/g)].map((m) => m[1])
+    expect(stills, name).toHaveLength(2)
+    for (const file of stills) expect(existsSync('public/' + file), file).toBe(true)
   }
   expect(render('Custom exercise')).toBe('')
+})
+
+test('personal bests keep the best set and the best from an earlier workout', () => {
+  const history = [
+    { ...on(16), sets: [{ name: 'Press', weight: 40, reps: 8 }, { name: 'Press', weight: 45, reps: 8 }] },
+    { ...on(14), sets: [{ name: 'Press', weight: 40, reps: 6 }, { name: 'Row', weight: 30, reps: 10 }] },
+    { ...on(12), sets: [{ name: 'Press', weight: 40, reps: 8 }] },
+  ]
+  const [press, row] = personalBests(history)
+  expect(press.best).toMatchObject({ weight: 45, reps: 8 })
+  expect(press.before).toMatchObject({ weight: 40, reps: 8, completedAt: on(12).completedAt })
+  expect(row.before).toBeNull()
 })

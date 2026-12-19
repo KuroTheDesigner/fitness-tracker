@@ -1,5 +1,6 @@
 import Movement, { hasMovement } from '@/android/Movement'
-import Muscle from '@/android/Muscle'
+import Muscle, { MuscleGrid } from '@/android/Muscle'
+import Pictogram from '@/android/Pictogram'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import ExerciseCards from './ExerciseCards'
 import {
@@ -16,9 +17,10 @@ import {
   Plus,
   RotateCcw,
   SkipForward,
+  X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import ConfirmDialog from '@/components/ui/ConfirmDialog'
+import ConfirmDialog, { CloseButton, Modal } from '@/components/ui/ConfirmDialog'
 import EffortRating from '@/components/workout/EffortRating'
 import { DuoCelebration, Vig01, VoltHeart } from '@/components/motifs/VigorMotifs'
 import { Guide, Sheet } from './Screens'
@@ -48,10 +50,16 @@ function Clock({ draft, patch, onRestChange, guide }) {
     <div className="status rest-pill tabular !gap-0 !p-0">
       <button
         aria-label={paused ? 'Resume rest' : 'Pause rest'}
-        className="flex items-center gap-1 p-2"
+        className="flex items-center gap-2 py-1 pl-1 pr-2"
         onClick={() => patch(restCommand(total, paused || draft.restUntil - Date.now(), !paused))}
       >
-        {paused ? <Play size={16} /> : <Pause size={16} />}
+        <span className="rest-ring" style={{ '--left': Math.min(1, (remaining * 1000) / total) }}>
+          <svg viewBox="0 0 36 36" aria-hidden="true">
+            <circle cx="18" cy="18" r="16" pathLength="100" />
+            <circle cx="18" cy="18" r="16" pathLength="100" />
+          </svg>
+          {paused ? <Play size={13} fill="currentColor" /> : <Pause size={13} fill="currentColor" />}
+        </span>
         {minutes(remaining)}
       </button>
       <button aria-label="Reset rest" className="p-2" onClick={() => patch(restCommand(total, total, true))}>
@@ -106,36 +114,31 @@ export function Library({ first, library, used = [], add, close, swap, pair, con
         maxLength={60}
         placeholder={pair ? 'Search this workout' : 'Search exercise or muscle'}
       />
-      <div className="row">
-        <select aria-label="Filter by muscle" value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="">All muscles</option>
-          {muscles.map((m) => (
-            <option key={m}>{m}</option>
-          ))}
-        </select>
-        {pair && (
-          <Button disabled={!selected.length} onClick={() => confirm(selected)}>
-            Pair ({selected.length})
-          </Button>
-        )}
-      </div>
+      {filter ? (
+        <button className="muscle-chip" aria-label={'Show all muscles, now ' + filter} onClick={() => setFilter('')}>
+          <Muscle name={filter} size={32} />
+          {filter}
+          <X size={16} />
+        </button>
+      ) : (
+        !query && <MuscleGrid all label="Filter by muscle" value={filter} onChange={setFilter} />
+      )}
+      {pair && (
+        <Button className="w-full" disabled={!selected.length} onClick={() => confirm(selected)}>
+          Pair ({selected.length})
+        </Button>
+      )}
       {!pair &&
         !first &&
         query &&
         !muscles.some((m) => m.toLowerCase() === query) &&
         !library.some((e) => e.name.toLowerCase() === query) && (
           <div className="panel space-y-3 row-enter">
-            <div className="row">
-              <select value={muscle} onChange={(e) => setMuscle(e.target.value)}>
-                {muscles.map((m) => (
-                  <option key={m}>{m}</option>
-                ))}
-              </select>
-              <label>
-                <input type="checkbox" checked={body} onChange={(e) => setBody(e.target.checked)} />{' '}
-                Bodyweight
-              </label>
-            </div>
+            <MuscleGrid label="Main muscle" value={muscle} onChange={setMuscle} />
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={body} onChange={(e) => setBody(e.target.checked)} />
+              Bodyweight
+            </label>
             <input
               className="w-full"
               aria-label="Equipment"
@@ -219,7 +222,7 @@ export function Library({ first, library, used = [], add, close, swap, pair, con
                           : add(e)
                       }
                     >
-                      <Muscle name={e.muscle} />
+                      <Pictogram exercise={e} />
                       <div className="flex-1">
                         <b>{e.name}</b>
                         <p>
@@ -323,7 +326,7 @@ function FirstWorkout({ library, items, guide, complete, busy, add, full, logout
           <small>Example</small>
           {adding ? (
             <div className="row mt-1">
-              <Muscle name={suggestion?.muscle} size={32} />
+              {suggestion && <Pictogram exercise={suggestion} size={32} />}
               <b className="flex-1">{suggestion?.name || 'New exercise'}</b>
               <Plus className="text-primary" size={18} />
               {suggestion && hasMovement(suggestion.name) && <Eye size={18} />}
@@ -366,6 +369,42 @@ function FirstWorkout({ library, items, guide, complete, busy, add, full, logout
         </Button>
       </div>
     </section>
+  )
+}
+
+function FinishDialog({ items, close, finish }) {
+  const open = items.filter((e) => e.sets.some((s) => !s.effort))
+  return (
+    <Modal label="Finish workout" onClose={close} className="finish-dialog">
+      {(dismiss) => (
+        <>
+          <div className="row items-start">
+            <h2>{open.length ? 'Unfinished exercises' : 'Finish workout?'}</h2>
+            <CloseButton onClick={dismiss} />
+          </div>
+          {open.length > 0 && (
+            <ul className="mt-3">
+              {open.map((e, i) => {
+                const rated = e.sets.filter((s) => s.effort).length
+                return (
+                  <li key={i} className="row py-3 border-b border-[#1f2826]">
+                    <b className="truncate">{e.name}</b>
+                    <span className="set-dots" role="img" aria-label={rated + ' of ' + e.sets.length + ' sets rated'}>
+                      {e.sets.map((s, j) => (
+                        <i key={j} className={s.effort ? 'is-on' : ''} />
+                      ))}
+                    </span>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+          <button className="finish-check" aria-label="Finish workout" onClick={finish}>
+            <Check size={30} strokeWidth={3} />
+          </button>
+        </>
+      )}
+    </Modal>
   )
 }
 
@@ -698,22 +737,7 @@ export default function Training({
           if (save({ draft: null })) close()
         }}
       />
-      <ConfirmDialog
-        isOpen={dialog?.type === 'finish'}
-        title="Finish workout?"
-        description={
-          'Save ' +
-          count +
-          ' of ' +
-          all.length +
-          ' sets. ' +
-          (count < all.length ? 'Unrated sets won’t count. ' : '') +
-          'Your weekly schedule keeps the adjustments you made.'
-        }
-        onClose={dismiss}
-        confirmLabel="Finish"
-        onConfirm={finish}
-      />
+      {dialog?.type === 'finish' && <FinishDialog items={items} close={dismiss} finish={finish} />}
     </>
   )
 }

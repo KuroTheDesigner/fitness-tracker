@@ -267,3 +267,9 @@ The product is now one Android app for one owner. The website, its sign-up and i
 A user can compare movement positions before adding a library exercise and identify the primary and supporting muscles. A new user can practice rating a sample set without logging it, then build a first workout with visual examples.
 
 Verified in isolated mobile browsers at 320 × 640 and 390 × 844 with sample data. The walkthrough covered practice rating, exercise previews, selection, pairing, separation and Form Guide tabs. No live account was used.
+
+## Visual pass for Android 2.3.0 · 19 December 2026
+
+A user sees which set comes next and how much rest is left at a glance. Progress leads with the muscle map, and records have their own page. A user can turn a 3D model of each built-in movement to check form. Finishing a workout takes one tap on a green check.
+
+Delivered and installed on the Tecno. The finish dialog, rest ring and records page were tested in a mobile browser only. The website's card and button cleanup sits on a branch until the owner reviews it.

@@ -1,6 +1,7 @@
 import Movement from '@/android/Movement'
 import Muscle from '@/android/Muscle'
 import Profile from './Profile'
+import { Record } from './Records'
 import DragHandle from './DragHandle'
 import { Security } from './SignIn'
 import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -32,7 +33,7 @@ import {
 } from '@/components/motifs/VigorMotifs'
 import { breakdown } from '@/utils/volumeMath'
 import { cn } from '@/lib/utils'
-import { guideDetails, dailyMax, formVideo, recentRecords, replayGroups, score, dateOf, dayIndex, minutes, monday, streak, todaySession, volume } from './model'
+import { guideDetails, dailyMax, formVideo, personalBests, replayGroups, dateOf, dayIndex, minutes, monday, streak, todaySession, volume } from './model'
 import { positions } from '../../convex/layout'
 
 const Trends = lazy(() => import('./Trends'))
@@ -456,7 +457,7 @@ export function Week({ library, plans, personal, today, history, save, start, se
   )
 }
 
-export function Sheet({ title, close, children }) {
+export function Sheet({ title, close, swipeOnly, children }) {
   const [closing, setClosing] = useState(false)
   const sheetRef = useRef(null)
   const timerRef = useRef(0)
@@ -473,7 +474,7 @@ export function Sheet({ title, close, children }) {
   const finishClose = useCallback(() => {
     if (closing) return
     setClosing(true)
-    timerRef.current = setTimeout(() => close(), 175)
+    timerRef.current = setTimeout(() => close(), 200)
   }, [closing, close])
 
   const applyDrag = (dy, dragging) => {
@@ -531,9 +532,11 @@ export function Sheet({ title, close, children }) {
           <div className="sheet-pill" aria-hidden="true" />
           <div className="row">
             <h2>{title}</h2>
-            <button className="icon" aria-label="Close" onClick={finishClose}>
-              <X />
-            </button>
+            {!swipeOnly && (
+              <button className="icon" aria-label="Close" onClick={finishClose}>
+                <X />
+              </button>
+            )}
           </div>
         </div>
         {children}
@@ -1030,38 +1033,24 @@ export function Details({ session, close, dialog, setDialog, library, history })
   )
 }
 
-export function Progress({ history, today, personal, save, dialog, setDialog }) {
+export function Progress({ history, today, personal, save, dialog, setDialog, library, setDetail }) {
   const [offset, setOffset] = useState(0)
   const from = useMemo(() => addWeeks(monday(today), offset), [today, offset])
   const week = useMemo(() => {
     const end = addWeeks(from, 1)
     return history.filter((s) => s.completedAt >= from && s.completedAt < end)
   }, [history, from])
-  const records = useMemo(() => {
-    const map = new Map()
-    for (const { completedAt, sets } of history)
-      for (const set of sets)
-        if (score(set) >= (map.get(set.name)?.score || 0))
-          map.set(set.name, { ...set, score: score(set), completedAt })
-    return map
-  }, [history])
-
-  const recent = useMemo(() => recentRecords(history), [history])
+  const bests = useMemo(() => personalBests(history), [history])
+  const records = useMemo(() => new Map(bests.map(({ best }) => [best.name, best])), [bests])
   const prismState = records.size > 0 && week.length > 0 ? 'pr' : week.length > 0 ? 'active' : 'rest'
 
   return (
     <>
       <div className={cn('apex-header', records.size > 0 && 'has-pr')}>
-        <div className="min-w-0">
-          <h1 className="text-4xl !mt-0">Progress</h1>
-          <p className="mt-1 tabular">
-            {week.length} {week.length === 1 ? 'workout' : 'workouts'} · {records.size}{' '}
-            {records.size === 1 ? 'personal best' : 'personal bests'}
-          </p>
-        </div>
-        <ApexPrism state={prismState} size={82} interactive label="Progress emblem" />
+        <h1 className="text-4xl !mt-0">Progress</h1>
+        <ApexPrism state={prismState} size={64} interactive label="Progress emblem" />
       </div>
-      <div className="row mt-4">
+      <div className="row mt-3">
         <button className="icon" aria-label="Previous week" onClick={() => setOffset((o) => o - 1)}>
           <ChevronLeft />
         </button>
@@ -1077,7 +1066,6 @@ export function Progress({ history, today, personal, save, dialog, setDialog }) 
           <ChevronRight />
         </button>
       </div>
-      <div className="mt-3" />
       <Suspense fallback={null}>
         <VolumeTracker
           sessions={week}
@@ -1085,37 +1073,28 @@ export function Progress({ history, today, personal, save, dialog, setDialog }) 
           save={save}
           dialog={dialog}
           setDialog={setDialog}
+          library={library}
           Sheet={Sheet}
         />
       </Suspense>
-      <Stats sessions={week} />
       <Suspense fallback={null}>
         <Trends today={today} history={history} from={from} records={records} />
       </Suspense>
-      {recent.length > 0 && <h2 className="mt-6">Recent PRs</h2>}
-      {recent.map((s, i) => (
-        <div key={i} className="row py-3 border-b">
-          <Trophy size={18} className="text-primary shrink-0" />
-          <div className="flex-1">
-            <b>{s.name}</b>
-            <p>{format(s.completedAt, 'd MMM yyyy')}</p>
+      {bests.length > 0 && (
+        <section className="mt-8">
+          <div className="row">
+            <h2>Recent PRs</h2>
+            <button className="text-primary font-semibold text-sm py-2 pl-4" onClick={() => setDetail('records')}>
+              More
+            </button>
           </div>
-          <p className="tabular">{s.weight ? s.weight + ' kg × ' : ''}{s.reps} reps</p>
-        </div>
-      ))}
-      {records.size > 0 && <h2 className="mt-6">Personal bests</h2>}
-      {Array.from(records, ([name, s]) => (
-        <div key={name} className="row py-3 border-b">
-          <div>
-            <b>{name}</b>
-            <p>{format(s.completedAt, 'd MMM yyyy')}</p>
-          </div>
-          <p className="tabular">
-            {s.weight ? s.weight + ' kg × ' : ''}
-            {s.reps} reps
-          </p>
-        </div>
-      ))}
+          <ul>
+            {bests.slice(0, 3).map((entry) => (
+              <Record key={entry.best.name} entry={entry} library={library} />
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   )
 }

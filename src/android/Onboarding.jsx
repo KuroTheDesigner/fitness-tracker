@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 import { AuthShell } from '@/android/SignIn'
 import EffortRating from '@/components/workout/EffortRating'
 import { Library } from '@/android/Training'
-import Muscle from '@/android/Muscle'
+import Pictogram from '@/android/Pictogram'
 import { days } from '@/android/model'
 
 const presets = [
@@ -26,7 +26,7 @@ function SampleSet({ dialog, setDialog }) {
     <div className="mt-4">
       <small>Practice set · Nothing saved</small>
       <div className="row my-2">
-        <Muscle name="Quads" />
+        <Pictogram exercise={{ name: 'Goblet squat' }} />
         <div className="flex-1">
           <b>Goblet squat</b>
           <p>10 kg × 8 reps</p>
@@ -153,7 +153,7 @@ export default function Onboarding({ library, start, busy, error, logout, dialog
             </div>
             {exercise && (
               <button className="row w-full py-3 text-left" disabled={busy} onClick={pick}>
-                <Muscle name={exercise.muscle} />
+                <Pictogram exercise={exercise} />
                 <b className="flex-1">{exercise.name}</b>
                 <ArrowRight className="text-primary" size={20} />
               </button>
