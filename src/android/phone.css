@@ -321,6 +321,7 @@ b {
   font-size: 42px;
   line-height: 1.04;
   margin-top: 6px;
+  overflow-wrap: normal;
 }
 
 .hero-stage {

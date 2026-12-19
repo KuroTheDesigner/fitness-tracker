@@ -268,6 +268,10 @@ A user can compare movement positions before adding a library exercise and ident
 
 Verified in isolated mobile browsers at 320 × 640 and 390 × 844 with sample data. The walkthrough covered practice rating, exercise previews, selection, pairing, separation and Form Guide tabs. No live account was used.
 
+## Whole-word hero titles for Android 2.3.2 · 20 December 2026
+
+A user reads the workout name whole on any phone width; no word breaks in half. Delivered and installed on the Tecno.
+
 ## Touch buttons for Android 2.3.1 · 19 December 2026
 
 Every button is big enough for a thumb, and a user can tell the main action from the others at a glance. Delivered and installed on the Tecno.
