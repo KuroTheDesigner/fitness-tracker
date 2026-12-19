@@ -339,7 +339,7 @@ export function Week({ library, plans, personal, today, history, save, start, se
           {draft ? 'Resume workout' : current ? 'View summary' : rest ? 'Train anyway' : 'Start workout'}
         </Button>
         {current && !draft && (
-          <Button variant="link" size="sm" className="mt-1 flex" onClick={() => start(plan)}>
+          <Button variant="link" size="sm" className="mt-1" onClick={() => start(plan)}>
             Start another workout
           </Button>
         )}
@@ -799,7 +799,7 @@ export function Overview({ history, today, setDetail, setTab, plans, personal, s
       </div>
       <div className="row mt-6 mb-2">
         <h2>This week</h2>
-        <Button variant="link" size="sm" onClick={() => setTab('account')}>
+        <Button variant="link" size="sm" className="-my-2" onClick={() => setTab('account')}>
           Account
           <ChevronRight className="-ml-1" />
         </Button>
@@ -881,7 +881,7 @@ export function Overview({ history, today, setDetail, setTab, plans, personal, s
       )}
       <div className="row my-5">
         <h2>Recent workouts</h2>
-        <Button variant="link" size="sm" onClick={() => setTab('progress')}>
+        <Button variant="link" size="sm" className="-my-2" onClick={() => setTab('progress')}>
           Progress
           <ChevronRight className="-ml-1" />
         </Button>
@@ -1088,7 +1088,7 @@ export function Progress({ history, today, personal, save, dialog, setDialog, li
         <section className="mt-8">
           <div className="row">
             <h2>Recent PRs</h2>
-            <Button variant="link" size="sm" onClick={() => setDetail('records')}>
+            <Button variant="link" size="sm" className="-my-2" onClick={() => setDetail('records')}>
               More
             </Button>
           </div>
