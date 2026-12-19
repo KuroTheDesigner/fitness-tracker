@@ -50,7 +50,7 @@ function Clock({ draft, patch, onRestChange, guide }) {
     <div className="status rest-pill tabular !gap-0 !p-0">
       <button
         aria-label={paused ? 'Resume rest' : 'Pause rest'}
-        className="flex items-center gap-2 py-1 pl-1 pr-2"
+        className="flex min-h-11 items-center gap-2 pl-1.5 pr-2"
         onClick={() => patch(restCommand(total, paused || draft.restUntil - Date.now(), !paused))}
       >
         <span className="rest-ring" style={{ '--left': Math.min(1, (remaining * 1000) / total) }}>
@@ -62,10 +62,10 @@ function Clock({ draft, patch, onRestChange, guide }) {
         </span>
         {minutes(remaining)}
       </button>
-      <button aria-label="Reset rest" className="p-2" onClick={() => patch(restCommand(total, total, true))}>
+      <button aria-label="Reset rest" className="grid size-11 place-items-center" onClick={() => patch(restCommand(total, total, true))}>
         <RotateCcw size={16} />
       </button>
-      <button aria-label="Skip rest" className="p-2" onClick={() => patch(restCommand(0))}>
+      <button aria-label="Skip rest" className="grid size-11 place-items-center" onClick={() => patch(restCommand(0))}>
         <SkipForward size={16} />
       </button>
     </div>
@@ -156,7 +156,7 @@ export function Library({ first, library, used = [], add, close, swap, pair, con
                     key={m}
                     aria-pressed={secondary.includes(m)}
                     className={
-                      'rounded-full border px-3 py-1 text-sm ' +
+                      'min-h-11 rounded-full border px-4 text-sm ' +
                       (secondary.includes(m) ? 'border-primary text-primary bg-primary/10' : '')
                     }
                     onClick={() =>

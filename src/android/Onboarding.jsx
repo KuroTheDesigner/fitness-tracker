@@ -181,7 +181,8 @@ export default function Onboarding({ library, start, busy, error, logout, dialog
         {step > 0 && (
           <Button
             variant="outline"
-            className="size-14 rounded-2xl"
+            size="lg"
+            className="w-14 shrink-0 px-0"
             aria-label="Back"
             disabled={busy}
             onClick={() => change(step - 1)}

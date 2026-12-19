@@ -331,6 +331,7 @@ export function Week({ library, plans, personal, today, history, save, start, se
           </div>
         </div>
         <Button
+          size="lg"
           className="mt-4"
           onClick={() => (draft ? start() : current ? setDetail(current.id) : start(plan))}
         >
@@ -338,9 +339,9 @@ export function Week({ library, plans, personal, today, history, save, start, se
           {draft ? 'Resume workout' : current ? 'View summary' : rest ? 'Train anyway' : 'Start workout'}
         </Button>
         {current && !draft && (
-          <button className="block text-sm pt-3 text-primary" onClick={() => start(plan)}>
+          <Button variant="link" size="sm" className="mt-1 flex" onClick={() => start(plan)}>
             Start another workout
-          </button>
+          </Button>
         )}
       </div>
       <div className="row mt-6 mb-3">
@@ -788,6 +789,7 @@ export function Overview({ history, today, setDetail, setTab, plans, personal, s
           </div>
         </div>
         <Button
+          size="lg"
           className="mt-4"
           onClick={() => (draft || next === 0 ? start(upcoming) : setTab('workout'))}
         >
@@ -797,9 +799,10 @@ export function Overview({ history, today, setDetail, setTab, plans, personal, s
       </div>
       <div className="row mt-6 mb-2">
         <h2>This week</h2>
-        <button className="text-primary text-sm font-semibold" onClick={() => setTab('account')}>
-          Account ›
-        </button>
+        <Button variant="link" size="sm" onClick={() => setTab('account')}>
+          Account
+          <ChevronRight className="-ml-1" />
+        </Button>
       </div>
       {goal > 0 && (
         <div className="charge-card mt-2">
@@ -878,9 +881,10 @@ export function Overview({ history, today, setDetail, setTab, plans, personal, s
       )}
       <div className="row my-5">
         <h2>Recent workouts</h2>
-        <button className="text-primary text-sm font-semibold" onClick={() => setTab('progress')}>
-          Progress ›
-        </button>
+        <Button variant="link" size="sm" onClick={() => setTab('progress')}>
+          Progress
+          <ChevronRight className="-ml-1" />
+        </Button>
       </div>
       {!history.length && (
         <div className="panel space-y-3">
@@ -967,10 +971,10 @@ export function Details({ session, close, dialog, setDialog, library, history })
   const hasPr = session.sets.some((s) => s.pr)
   return (
     <>
-      <button className="flex gap-2 items-center mb-4 text-sm text-zinc-300" onClick={close}>
-        <ArrowLeft size={18} />
+      <Button variant="ghost" size="sm" className="-ml-3 mb-2" onClick={close}>
+        <ArrowLeft />
         Back
-      </button>
+      </Button>
       <div className={cn('hero mb-3', hasPr && 'hero-pr')}>
         <div className="hero-stage">
           <div className="hero-copy">
@@ -1084,9 +1088,9 @@ export function Progress({ history, today, personal, save, dialog, setDialog, li
         <section className="mt-8">
           <div className="row">
             <h2>Recent PRs</h2>
-            <button className="text-primary font-semibold text-sm py-2 pl-4" onClick={() => setDetail('records')}>
+            <Button variant="link" size="sm" onClick={() => setDetail('records')}>
               More
-            </button>
+            </Button>
           </div>
           <ul>
             {bests.slice(0, 3).map((entry) => (

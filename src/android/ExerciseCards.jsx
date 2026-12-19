@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { Check, ChevronDown, ChevronUp, Ellipsis, Plus, Timer, Trash2, Trophy } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Ellipsis, Minus, Plus, Timer, Trash2, Trophy } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import DragHandle from './DragHandle'
@@ -380,10 +380,11 @@ export default function ExerciseCards({
                   ))}
                 </select>
               </label>
-              <div className="row flex-wrap mt-3">
+              <div className="flex gap-2 mt-3">
                 <Button
                   size="sm"
                   variant="secondary"
+                  className="flex-1"
                   disabled={!seconds}
                   onClick={() => patch(restCommand(seconds * 1000))}
                 >
@@ -392,6 +393,7 @@ export default function ExerciseCards({
                 <Button
                   size="sm"
                   variant="secondary"
+                  className="flex-1"
                   disabled={count >= 30}
                   onClick={() => changeCount(group, 1)}
                 >
@@ -404,8 +406,8 @@ export default function ExerciseCards({
                     !x.e.sets.at(-1).weight &&
                     !x.e.sets.at(-1).reps,
                 ) && (
-                  <Button variant="ghost" size="sm" onClick={() => changeCount(group, -1)}>
-                    Remove last
+                  <Button variant="ghost" size="icon" className="size-11" aria-label="Remove last set" onClick={() => changeCount(group, -1)}>
+                    <Minus />
                   </Button>
                 )}
               </div>

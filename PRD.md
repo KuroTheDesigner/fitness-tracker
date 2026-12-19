@@ -497,6 +497,12 @@ The library eye button and Form Guide show two positions for each of 35 built-in
 
 Verified in isolated mobile browsers at 320 × 640 and 390 × 844 with sample data. The walkthrough covered practice rating, exercise previews, selection, pairing, separation and Form Guide tabs. No live account was used.
 
+## Android 2.3.1 touch buttons · 19 December 2026
+
+Buttons follow one phone scale: 44, 48 and 56 px tall, 48 px icon buttons, one 14 px corner. A screen's main action is a solid mint button; secondary actions are mint-tinted; quiet ones are text. A tap shrinks the button and darkens it; there is no glow. Text links such as "Account" and "More" have 44 px tap areas. The rest pill's pause, reset and skip are 44 px. Under each exercise, "Rest now" and "Set" share a row with a minus button that removes the last set.
+
+**Tested in a mobile browser at 390 × 844 and 320 × 700 with sample data:** home, workout, rest pill, exercise sheet, discard dialog, account. **Tested on the Tecno (release 2.3.1, in-place update):** stayed signed in and synced; home and the open workout. No set was rated or saved.
+
 ## Android 2.3.0 visual pass · 19 December 2026
 
 | Area | Change |
