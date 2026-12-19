@@ -42,7 +42,7 @@ export function CloseButton({ onClick }) {
         <Button
             variant="ghost"
             size="icon"
-            className="h-9 w-9 shrink-0 text-muted-foreground -mt-1 -mr-2"
+            className="shrink-0 -mt-2 -mr-3"
             aria-label="Close"
             onClick={onClick}
         >

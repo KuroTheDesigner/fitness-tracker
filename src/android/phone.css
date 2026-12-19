@@ -109,15 +109,15 @@ a:focus-visible {
   outline: 2px solid var(--accent-primary);
   outline-offset: 2px;
 }
-button.bg-primary {
-  font-weight: 700;
-  border-radius: 12px;
-  min-height: 44px;
-  box-shadow: 0 2px 12px rgba(0, 255, 102, 0.14);
+button.status {
+  position: relative;
+  min-height: 32px;
 }
-button.bg-primary:not(:disabled):active {
-  transform: scale(0.96);
-  box-shadow: 0 1px 6px rgba(0, 255, 102, 0.22);
+/* Keep the pill small but give the thumb a 44 px target */
+button.status::before {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
 }
 
 input:not([type='checkbox']),
@@ -241,10 +241,10 @@ b {
 
 .icon {
   justify-content: center;
-  border-radius: 12px;
+  border-radius: 14px;
   background: #232a28;
-  height: 41px;
-  width: 41px;
+  height: 44px;
+  width: 44px;
   flex-shrink: 0;
 }
 .icon:not(:disabled):active {
@@ -862,10 +862,10 @@ b {
 /* Stark White Primary CTA — High-Contrast Anchor */
 .auth-cta-primary {
   width: 100%;
-  height: 54px;
+  height: 56px;
   margin-top: 24px;
   border: none;
-  border-radius: 16px;
+  border-radius: 14px;
   background: #ffffff;
   color: #060807;
   font-size: 15.5px;
@@ -1184,7 +1184,7 @@ b {
 /* Workout Set Rows */
 .set {
   display: grid;
-  grid-template-columns: 32px minmax(54px, 1.1fr) minmax(64px, 1fr) minmax(44px, 0.8fr) 41px;
+  grid-template-columns: 32px minmax(54px, 1.1fr) minmax(64px, 1fr) minmax(44px, 0.8fr) 44px;
   gap: 5px;
   text-align: center;
   align-items: center;
@@ -1272,7 +1272,6 @@ b {
 
 .btn-complete-ready {
   animation: complete-pulse 380ms var(--ease-snap) both;
-  box-shadow: 0 0 18px rgba(0, 255, 102, 0.34);
 }
 @keyframes complete-pulse {
   0% {
@@ -1494,8 +1493,8 @@ body .fixed.inset-0 {
 
 /* Drag & Drop */
 .grip {
-  width: 36px;
-  height: 46px;
+  width: 44px;
+  height: 48px;
   display: grid;
   place-items: center;
   color: #9faeaa;
@@ -1594,7 +1593,7 @@ body .fixed.inset-0 {
   will-change: transform;
 }
 .exercise-heading .grip {
-  width: 28px;
+  margin-left: -8px;
 }
 .exercise-heading p {
   font-size: 12px;
@@ -1758,6 +1757,7 @@ body.is-dragging .drop-gap.drop-target {
   z-index: 1;
   border-radius: 9px;
   padding: 10px 4px;
+  min-height: 44px;
   color: #a8b3b0;
   font-weight: 500;
   transition: color 180ms ease;
@@ -2146,6 +2146,7 @@ html.app-hidden *::after {
 }
 .muscle-chip {
   display: inline-flex;
+  min-height: 44px;
   align-items: center;
   gap: 8px;
   padding: 4px 6px 4px 4px;

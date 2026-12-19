@@ -268,6 +268,10 @@ A user can compare movement positions before adding a library exercise and ident
 
 Verified in isolated mobile browsers at 320 × 640 and 390 × 844 with sample data. The walkthrough covered practice rating, exercise previews, selection, pairing, separation and Form Guide tabs. No live account was used.
 
+## Touch buttons for Android 2.3.1 · 19 December 2026
+
+Every button is big enough for a thumb, and a user can tell the main action from the others at a glance. Delivered and installed on the Tecno.
+
 ## Visual pass for Android 2.3.0 · 19 December 2026
 
 A user sees which set comes next and how much rest is left at a glance. Progress leads with the muscle map, and records have their own page. A user can turn a 3D model of each built-in movement to check form. Finishing a workout takes one tap on a green check.

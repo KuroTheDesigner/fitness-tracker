@@ -80,7 +80,7 @@ const EffortRating = ({ onSelect, onSkip, exerciseName }) => {
               <Button
                 variant="ghost"
                 size="icon"
-                className={cn('h-8 w-8', showInfo ? 'text-primary' : 'text-muted-foreground')}
+                className={cn('-my-2', showInfo && 'text-primary')}
                 aria-label="Effort guide"
                 aria-expanded={showInfo}
                 onClick={() => setShowInfo((v) => !v)}
@@ -90,7 +90,7 @@ const EffortRating = ({ onSelect, onSkip, exerciseName }) => {
               <Button
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 text-muted-foreground"
+                className="-my-2 -mr-2"
                 aria-label="Close"
                 onClick={dismiss}
               >
