@@ -4,7 +4,7 @@ import Profile from './Profile'
 import { Record } from './Records'
 import DragHandle from './DragHandle'
 import { Security } from './SignIn'
-import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { addWeeks, format, isSameDay } from 'date-fns'
 import {
@@ -37,6 +37,28 @@ import { guideDetails, dailyMax, formVideo, personalBests, replayGroups, dateOf,
 import { positions } from '../../convex/layout'
 
 const Trends = lazy(() => import('./Trends'))
+
+// Shrinks a hero title until its longest word fits, so no word splits across lines.
+function HeroTitle({ children }) {
+  const ref = useRef(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    let width = 0
+    const fit = () => {
+      if (el.clientWidth === width) return
+      width = el.clientWidth
+      el.style.fontSize = ''
+      for (let size = parseFloat(getComputedStyle(el).fontSize); el.scrollWidth > width && size > 16; )
+        el.style.fontSize = --size + 'px'
+    }
+    fit()
+    document.fonts.ready.then(() => ((width = 0), fit()))
+    const watch = new ResizeObserver(fit)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [children])
+  return <h1 ref={ref}>{children}</h1>
+}
 const VolumeTracker = lazy(() => import('@/components/progress/VolumeTracker'))
 
 const pulse = (ms) => {
@@ -309,7 +331,7 @@ export function Week({ library, plans, personal, today, history, save, start, se
       <div className={cn('hero', heroTone)}>
         <div className="hero-stage">
           <div className="hero-copy">
-            <h1>{draft ? draft.name : current ? 'Workout complete' : rest ? 'Rest day' : plan.name}</h1>
+            <HeroTitle>{draft ? draft.name : current ? 'Workout complete' : rest ? 'Rest day' : plan.name}</HeroTitle>
             <p className="mt-1">
               {draft
                 ? draft.base && draft.base === draft.version ? 'Rated sets synced' : 'In progress · Saved on this device'
@@ -771,7 +793,7 @@ export function Overview({ history, today, setDetail, setTab, plans, personal, s
       <div className={cn('hero', heroTone)}>
         <div className="hero-stage">
           <div className="hero-copy">
-            <h1>{draft?.name || upcoming?.name || 'Rest day'}</h1>
+            <HeroTitle>{draft?.name || upcoming?.name || 'Rest day'}</HeroTitle>
             <p className="mt-1">
               {draft
                 ? 'In progress'
@@ -978,7 +1000,7 @@ export function Details({ session, close, dialog, setDialog, library, history })
       <div className={cn('hero mb-3', hasPr && 'hero-pr')}>
         <div className="hero-stage">
           <div className="hero-copy">
-            <h1>{session.name}</h1>
+            <HeroTitle>{session.name}</HeroTitle>
             <p className="mt-1 tabular">
               {format(session.completedAt, 'EEE d MMM · HH:mm')} · {minutes(session.duration)}
             </p>
